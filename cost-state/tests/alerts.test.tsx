@@ -84,10 +84,10 @@ test('a level climbs at once and falls back only 5 points under its threshold', 
   expect(levelOf(50, CTX_AT)).toBe('notice')
 })
 
-test('the context climbing to warn toasts once; critical raises a bar line and a notification, a fall takes them back', async ($, on) => {
+test('in the terminal the context climbing to warn toasts once; critical raises a bar line and a notification, a fall takes them back', async ($, on) => {
   const fig: Figures = { ctx: 30, usd: 0 }
   const w = world(on, fig)
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   fig.ctx = 84
   await $.session.measure(measure(w.usage()))
@@ -129,6 +129,23 @@ test('the context climbing to warn toasts once; critical raises a bar line and a
   await back.unmount()
   // No sound: it waits for the person to turn it on.
   expect(w.sounds).toHaveLength(0)
+})
+
+test('off the terminal the bar line goes out once, as the alarm turns critical, and is not kept fresh', async ($, on) => {
+  const fig: Figures = { ctx: 30, usd: 0 }
+  const w = world(on, fig)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const lines = () => w.toasts.filter(t => t.place === 'bar')
+  fig.ctx = 94
+  await $.session.measure(measure(w.usage()))
+  fig.ctx = 96
+  await $.session.measure(measure(w.usage()))
+  expect(lines().map(t => t.text)).toEqual(['⚠ Mana 94% · /compact'])
+  // The desktop is sent no removal: the fall sends nothing on the bar, the notification is taken back.
+  fig.ctx = 20
+  await $.session.measure(measure(w.usage()))
+  expect(lines()).toHaveLength(1)
+  expect(w.cancels).toContain('ctx')
 })
 
 test('a rate limit at critical notifies now and books a note for when it resets', async ($, on) => {
@@ -228,6 +245,16 @@ test('the mascot floats by the prompt, takes the mana\'s mood, and leaves when a
   expect(await mascot({}, 'terminal')).toBeUndefined()
   expect(await mascot()).toBeDefined()
   await dock.unmount()
+  // A survey of Claude Code's above the prompt: the mascot steps aside until it is answered.
+  const band = (hasSurvey: boolean) =>
+    $.ui.mount({
+      plugin: 'cost-stats', component: 'AbovePrompt', requestId: 'cost-stats', surface: 'desktop',
+      props: { hasSurvey, isCollapsed: false, isWorking: false, maxRows: 4, bodyColumns: 80, scroll: { offset: 0, bodyRows: 4 }, view: {} },
+    })
+  await (await band(true)).unmount()
+  expect(await mascot()).toBeUndefined()
+  await (await band(false)).unmount()
+  expect(await mascot()).toBeDefined()
   // No room above the prompt, or no Client on the surface: no mascot.
   expect(await mascot({ floatRows: 3 })).toBeUndefined()
   expect(await mascot({}, 'vscode')).toBeUndefined()
@@ -290,7 +317,7 @@ test('the mascot plays its frames on its own clock, and holds still for reduced 
 test('/spend demo rehearses every alarm, then gives the real figures back', async ($, on) => {
   const fig: Figures = { ctx: 12, usd: 0 }
   const w = world(on, fig)
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   expect((await spend($, 'demo')).text).toContain('rehearsal')
   await w.clock.advance(12_000)
   // Halfway: the mana is near gone, the banner and the bar line are up.

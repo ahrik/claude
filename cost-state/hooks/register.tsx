@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
 import type { Lang, SkillUse, Stats, Totals } from '../types'
-import { addFx, checkAlerts, checkTurnCost, hhmm, loadPrefs, playing, readAlerts, readPrefs, setPref } from './alerts'
+import { addFx, checkAlerts, checkTurnCost, hhmm, loadPrefs, noteSurface, playing, readAlerts, readPrefs, setPref } from './alerts'
 import type { Before } from './alerts'
 import { crewAnswered, crewPrompt, crewRow, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
 import { cacheSvg, coinsSvg, CTX_AT, flaskSvg, hourglassSvg, levelOf, levelRank, LIMIT_AT, runeSvg, vialSvg } from './fx'
@@ -233,6 +233,9 @@ async function showStatus($: EngineInterface) {
 
 let ticker: { cancel: () => void } | undefined
 
+/** Whether a survey of Claude Code's stands above the prompt: the mascot steps aside for it. */
+let isSurveyUp = false
+
 /** Columns the pane takes docked at the terminal's right, its rule included; 0 when it is not docked there. */
 let dockCols = 0
 
@@ -298,6 +301,7 @@ async function setLang($: EngineInterface, to: Lang) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const ran = await next(e)
+    noteSurface(e.surface ?? '')
     const spoken = asLang(await $.store.get(LANG_KEY).catch(() => undefined))
     await update($, lang, () => spoken)
     const d = DICTS[spoken]
@@ -376,6 +380,10 @@ export const register: Register = on => {
 
   // A one-row band above the prompt: the session's cost and a button that shows or hides the pane.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey !== isSurveyUp) {
+      isSurveyUp = e.props.hasSurvey
+      $.ui.invalidate('ui.render')
+    }
     if (e.props.hasSurvey) return next(e)
     const { Box, Button, Text } = $.ui.resolve(e)
     const s = await read($, stats)
@@ -479,7 +487,7 @@ export const register: Register = on => {
     const els = $.ui.resolve(e)
     // On the terminal a docked pane covers the right of what is above the prompt, wider than a
     // float may reach: the mascot waits until the pane is hidden.
-    const isCovered = e.surface === 'terminal' && dockCols > 0
+    const isCovered = (e.surface === 'terminal' && dockCols > 0) || isSurveyUp
     if (!p.isMascotOn || isCovered || !('Client' in els) || (room.floatRows ?? 0) < MASCOT_H / 2 || (room.floatColumns ?? 0) < MASCOT_W + 2) return next(e)
     const { Box, Client } = els
     const a = await readAlerts($)
@@ -694,7 +702,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       </Card>
 
       {s.rateLimits.length > 0 && (
-        <Card icon="⏳" title={d.limits.title} accent="warning">
+        <Card icon="⏳" title={d.limits.title} accent={levelColor(Math.max(...s.rateLimits.map(r => r.percentUsed)))}>
           {s.rateLimits.map(r => {
             const line = (
               <Row

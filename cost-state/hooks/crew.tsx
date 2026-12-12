@@ -2,6 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { AgentInfo, EngineInterface, RenderInput } from 'claude-code'
 
 import type { Crew, Hero, HeroStatus } from '../types'
+import { addFx, playing, readAlerts } from './alerts'
+import { confettiSvg, fallSvg, levelUpFx, withFx } from './fx'
 import { fill, say, VERB } from './i18n'
 import type { Dict } from './i18n'
 import { heroLine, rankIndex, rankMark, rankOf, thinkLine, titleIndex, waitLine } from './lines'
@@ -172,17 +174,41 @@ async function refresh($: EngineInterface, bumpFrame: boolean) {
   agents.sort((x, y) => Number(isActive(y.status)) - Number(isActive(x.status)) || x.startTime - y.startTime)
 
   let anyActive = false
+  let fresh: Crew | undefined
   await update($, crew, c => {
     anyActive = c.main.isWorking || agents.some(a => isActive(a.status))
-    return {
+    fresh = {
       ...c,
       now,
       frame: bumpFrame ? c.frame + 1 : c.frame,
       agents,
       main: { ...c.main, ctxPercent: usage?.context.percent, usd: usage?.cost?.usd ?? c.main.usd },
     }
+    return fresh
   })
+  if (fresh) noticeChanges($, fresh)
   return anyActive
+}
+
+// What each hero was when last seen, to cheer a new rank and mourn a fall (module memory).
+const rankSeen = new Map<string, number>()
+const statusSeen = new Map<string, HeroStatus>()
+
+/** A hero whose rank went up plays a level-up; one that failed or was stopped, a fall. */
+function noticeChanges($: EngineInterface, c: Crew) {
+  const heroes = [{ id: 'main', type: 'main', actions: c.main.actions, status: 'running' as HeroStatus }, ...c.agents]
+  for (const h of heroes) {
+    if (h.type !== ENVOY) {
+      const rank = rankIndex(h.actions)
+      const was = rankSeen.get(h.id)
+      rankSeen.set(h.id, rank)
+      if (was !== undefined && rank > was) void addFx($, { kind: 'levelUp', hero: h.id }).catch(() => undefined)
+    }
+    const before = statusSeen.get(h.id)
+    statusSeen.set(h.id, h.status)
+    const isDown = h.status === 'failed' || h.status === 'killed'
+    if (before !== undefined && before !== h.status && isDown) void addFx($, { kind: 'fall', hero: h.id }).catch(() => undefined)
+  }
 }
 
 /** Animates while anyone works; rests once everyone is still. */
@@ -300,6 +326,14 @@ export async function crewTurnDone($: EngineInterface, agentId?: string) {
   await refresh($, false).catch(() => undefined)
 }
 
+/** A hero's sprite, or its fall, with a level-up laid over it while one plays. */
+const spriteOf = (hero: Hero, isMain: boolean, isFalling: boolean, isLevelUp: boolean) => {
+  const tier = rankIndex(hero.actions)
+  if (isFalling) return fallSvg(hero.type, isMain, tier)
+  const sprite = spriteSvg(hero.type, hero.status, isMain, tier)
+  return isLevelUp ? withFx(sprite, levelUpFx()) : sprite
+}
+
 /**
  * The crew section drawn at the bottom of the cost pane: a header, then each hero in a gap
  * and two rows, and the rows it takes. Off the terminal each hero is a pixel sprite in motion
@@ -317,6 +351,10 @@ export async function renderCrew(
   const { Box, Text, Svg, Meter, isTerminal } = kit($, e)
   const c = await read($, crew)
   const isWorking = isWorkingNow || c.main.isWorking
+  const fx = await readAlerts($).catch(() => undefined)
+  const now = await $.clock.now().catch(() => c.now)
+  const fxOf = (id: string) => (fx ? playing(fx, now, undefined, id).map(ev => ev.kind) : [])
+  const isPromoted = fx ? playing(fx, now, 'promote').length > 0 : false
 
   const mainHero: Hero = {
     id: 'main',
@@ -341,8 +379,17 @@ export async function renderCrew(
 
   // Every hero is one gap and two one-line rows, so the section's height is known before drawing.
   const rows = 1 + heroes.length * 3 + (extra > 0 ? 1 : 0)
+  // A promotion's confetti and crown, over the header and the first hero.
+  const confettiW = Math.max(10, cols - 4)
+  const confetti =
+    isPromoted && withSprites && Svg ? (
+      <Box position="absolute" top={0} left={0} width={confettiW} height={4}>
+        <Svg source={confettiSvg()} alt="🎉" width={confettiW * 7} height={Math.round((confettiW * 7 * 24) / 60)} isInteractive />
+      </Box>
+    ) : null
   const tree = (
     <Box flexDirection="column">
+      {confetti}
       <Box flexDirection="row" justifyContent="space-between">
         <Text weight="bold" color="claude">
           🛡 {d.guild}
@@ -361,7 +408,10 @@ export async function renderCrew(
         const name = hero.name || (hero.type === ENVOY ? capital(d.envoy) : hero.type)
         // An envoy's actions happen in its own session: it is named for its errand, not ranked.
         const rankName = hero.type === ENVOY ? d.envoy : rankOf(d, hero.actions)
-        const rank = `· ${rankName}`
+        const plays = fxOf(hero.id)
+        const isLevelUp = plays.includes('levelUp')
+        const isFalling = plays.includes('fall')
+        const rank = `· ${rankName}${isLevelUp ? ' ⬆' : ''}`
         const color = STATUS_COLOR[hero.status]
         const hp =
           hero.ctxPercent === undefined ? null : (
@@ -374,7 +424,7 @@ export async function renderCrew(
               {/* Five columns and two rows hold a 30 px sprite on every desktop type size. */}
               <Box flexShrink={0} width={5} height={2} justifyContent="center" alignItems="center">
                 <Svg
-                  source={spriteSvg(hero.type, hero.status, isMain, rankIndex(hero.actions))}
+                  source={spriteOf(hero, isMain, isFalling, isLevelUp)}
                   alt={`${name}, ${rankName}: ${d.statusWord[hero.status]}`}
                   width={30}
                   height={30}

@@ -1,0 +1,233 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface } from 'claude-code'
+
+import type { Alerts, FxEvent, FxKind, FxPrefs, Level, Stats } from '../types'
+import { CTX_AT, levelOf, levelRank, LIMIT_AT } from './fx'
+import type { Dict } from './i18n'
+import { titleIndex } from './lines'
+
+/**
+ * The pane's alarms: how alarming the context and each rate limit are, said once as they climb
+ * (a toast at warn; a line on the bar, a notification and a sound at critical) and taken back
+ * as they fall; and the one-shot animations the guild and the cards play: a level-up, a fall,
+ * a promotion, a costly request, the cache going cold, the mana coming back.
+ */
+
+
+const alerts = atom({ plugin: 'cost-stats', key: 'alerts' } as const, { ctx: 'calm', limits: {}, events: [] } as Alerts, {
+  shape: 'alerts-1',
+})
+
+const DEFAULT_PREFS: FxPrefs = { isSoundOn: false, isMascotOn: true, isNotifyOn: true }
+
+const prefs = atom({ plugin: 'cost-stats', key: 'prefs' } as const, DEFAULT_PREFS, { shape: 'prefs-1' })
+
+const PREFS_KEY = 'fxPrefs'
+
+/** The person's choices, kept across sessions. */
+export async function loadPrefs($: EngineInterface) {
+  const kept = (await $.store.get(PREFS_KEY).catch(() => undefined)) as Partial<FxPrefs> | undefined
+  const merged = { ...DEFAULT_PREFS, ...(kept && typeof kept === 'object' ? kept : {}) }
+  await update($, prefs, () => merged)
+}
+
+export async function setPref($: EngineInterface, key: keyof FxPrefs, value: boolean) {
+  const next = { ...(await read($, prefs)), [key]: value }
+  await update($, prefs, () => next)
+  await $.store.set(PREFS_KEY, next)
+}
+
+// ---------- one-shots ----------
+
+/** How long each one-shot is drawn, a little past its animation. */
+export const FX_MS: Record<FxKind, number> = {
+  levelUp: 1800,
+  fall: 2600,
+  promote: 3000,
+  coins: 1800,
+  freeze: 1600,
+  restore: 2200,
+}
+
+const CUE: Record<FxKind, string> = {
+  levelUp: 'levelup',
+  fall: 'fall',
+  promote: 'fanfare',
+  coins: 'coins',
+  freeze: 'freeze',
+  restore: 'restore',
+}
+
+/** The one-shots still playing at `now`, of a kind and for a hero when given. */
+export const playing = (a: Alerts, now: number, kind?: FxKind, hero?: string) =>
+  a.events.filter(
+    ev => now - ev.at < FX_MS[ev.kind] && (kind === undefined || ev.kind === kind) && (hero === undefined || ev.hero === hero),
+  )
+
+/** Plays a one-shot: it is drawn for its time, then the drawing goes back to what it was. */
+export async function addFx($: EngineInterface, ev: { kind: FxKind; hero?: string; from?: number }) {
+  const now = await $.clock.now()
+  const event: FxEvent = { ...ev, id: `${ev.kind}:${ev.hero ?? ''}:${now}`, at: now }
+  await update($, alerts, a => ({ ...a, events: [...a.events.filter(x => now - x.at < 10_000), event] }))
+  // A write once it is over redraws the pane and the mascot without it.
+  try {
+    $.clock.after(FX_MS[ev.kind] + 50, () => {
+      void $.clock
+        .now()
+        .then(t => update($, alerts, a => ({ ...a, events: a.events.filter(x => t - x.at < FX_MS[x.kind]) })))
+        .catch(() => undefined)
+    })
+  } catch {
+    // No timer: the one-shot ends at the next redraw past its time.
+  }
+  await cue($, CUE[ev.kind])
+}
+
+// ---------- sound ----------
+
+const SOUND_GAP_MS = 30_000
+let lastSoundAt = -Infinity
+
+/** A short cue, when the person turned sound on, and no more than one each 30 s. */
+export async function cue($: EngineInterface, name: string) {
+  if (!(await read($, prefs).catch(() => DEFAULT_PREFS)).isSoundOn) return
+  const now = await $.clock.now()
+  if (now - lastSoundAt < SOUND_GAP_MS) return
+  lastSoundAt = now
+  void $.audio.play({ asset: `sounds/${name}.wav` }).catch(() => undefined)
+}
+
+// ---------- levels ----------
+
+const HYSTERESIS = 5
+
+/**
+ * The level a figure stands at, given the one announced: it rises at once, and falls only
+ * once the figure is 5 points under the threshold, so a figure on the edge does not flicker.
+ */
+export function settle(announced: Level, pct: number, at: readonly [number, number, number]): Level {
+  const now = levelOf(pct, at)
+  if (levelRank(now) >= levelRank(announced)) return now
+  const held = levelOf(pct + HYSTERESIS, at)
+  return levelRank(held) < levelRank(announced) ? held : announced
+}
+
+const fmt = (text: string, vars: Record<string, string | number>) =>
+  text.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all))
+
+/** A time of day, `18:00`, from an ISO time; '' when there is none. */
+export const hhmm = (iso?: string) => {
+  if (!iso) return ''
+  const t = new Date(iso)
+  return Number.isNaN(t.getTime()) ? '' : `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`
+}
+
+const limitName = (d: Dict, kind: string) =>
+  kind === 'five_hour' || kind === 'seven_day' || kind === 'spend_limit' ? d.limit[kind] : kind
+
+/** A line on the bar lasts a minute at most: each measure while critical puts it back up. */
+const HOLD_MS = 60_000
+
+async function notify($: EngineInterface, text: string, key: string, extra: { at?: number; untilBack?: boolean } = {}) {
+  if (!(await read($, prefs)).isNotifyOn) return
+  void $.ui.notify(text, { title: 'cost-stats', key, ...extra }).catch(() => undefined)
+}
+
+function unbar($: EngineInterface, key: string) {
+  $.ui.toast(undefined, { place: 'bar', key })
+  void $.ui.cancelNotify(key).catch(() => undefined)
+}
+
+/** What the figures were before this measure, to tell a climb, a drop or a change. */
+export type Before = { ctxPercent?: number; cacheWarm?: boolean }
+
+/**
+ * Weighs the figures as they stand: announces a level each figure climbs to, takes back what
+ * a fall leaves behind, and plays the one-shots a change earns. `d` speaks the pane's language.
+ */
+export async function checkAlerts($: EngineInterface, s: Stats, before: Before, d: Dict, opt: { isRehearsal?: boolean } = {}) {
+  const a = await read($, alerts)
+  let ctx = a.ctx
+  const limits = { ...a.limits }
+  let title = a.title
+
+  // The context.
+  if (s.ctxPercent !== undefined) {
+    const pct = s.ctxPercent
+    const was = a.ctx
+    ctx = settle(was, pct, CTX_AT)
+    if (levelRank(ctx) > levelRank(was)) {
+      if (ctx === 'warn') {
+        $.ui.toast(fmt(d.fx.toastCtx, { n: pct }))
+        await cue($, 'warn')
+      } else if (ctx === 'critical') {
+        await notify($, fmt(d.fx.notifyCtx, { n: pct }), 'ctx')
+        await cue($, 'critical')
+      }
+    }
+    // The line on the bar holds while critical, its figure kept fresh.
+    if (ctx === 'critical') $.ui.toast(fmt(d.fx.barCtx, { n: pct }), { place: 'bar', key: 'ctx', timeoutMs: HOLD_MS })
+    else if (was === 'critical') unbar($, 'ctx')
+    // A big drop is the mana coming back: a compaction, or a /clear.
+    const prior = before.ctxPercent
+    if (prior !== undefined && prior >= CTX_AT[0] && prior - pct >= 20) await addFx($, { kind: 'restore', hero: 'main', from: prior })
+  }
+
+  // Each rate-limit window.
+  for (const r of s.rateLimits) {
+    const pct = r.percentUsed
+    const was = a.limits[r.kind] ?? 'calm'
+    const now = settle(was, pct, LIMIT_AT)
+    limits[r.kind] = now
+    const w = limitName(d, r.kind)
+    const at = hhmm(r.resetsAt)
+    const key = `limit-${r.kind}`
+    if (levelRank(now) > levelRank(was)) {
+      if (now === 'warn') {
+        $.ui.toast(fmt(d.fx.toastLimit, { w, n: pct }))
+        await cue($, 'warn')
+      } else if (now === 'critical') {
+        await notify($, fmt(d.fx.notifyLimit, { w, n: pct, at }), key)
+        await cue($, 'critical')
+        // Said when the window resets, to someone who has left the session by then.
+        const resets = r.resetsAt ? new Date(r.resetsAt).getTime() : NaN
+        const ahead = resets - (await $.clock.now())
+        if (!opt.isRehearsal && ahead > 0 && ahead < 7 * 24 * 3600 * 1000)
+          await notify($, fmt(d.fx.limitBack, { w }), `back-${r.kind}`, { at: resets, untilBack: true })
+      }
+    }
+    if (now === 'critical') $.ui.toast(fmt(d.fx.barLimit, { w, n: pct, at }), { place: 'bar', key, timeoutMs: HOLD_MS })
+    else if (was === 'critical') unbar($, key)
+  }
+
+  // The prompt cache went cold.
+  if (before.cacheWarm === true && s.cacheWarm === false) await addFx($, { kind: 'freeze' })
+
+  // A title earned while the person watches; the one the session starts with is no news.
+  const reached = titleIndex(s.costUsd)
+  if (title === undefined) title = reached
+  else if (reached > title) {
+    title = reached
+    await addFx($, { kind: 'promote', hero: 'main' })
+  }
+
+  await update($, alerts, x => ({ ...x, ctx, limits, title }))
+}
+
+/** After a turn: a request that cost $0.50 or more and three times the turns before it spills coins. */
+export async function checkTurnCost($: EngineInterface, s: Stats) {
+  const last = s.lastTurnUsd ?? 0
+  if (s.turns < 2 || last < 0.5) return
+  const before = (s.costUsd - last) / (s.turns - 1)
+  if (last >= 3 * before) await addFx($, { kind: 'coins' })
+}
+
+/** The alarms as they stand: their levels and the one-shots of late. */
+export function readAlerts($: EngineInterface) {
+  return read($, alerts)
+}
+
+/** The person's choices: sound, mascot, notifications. */
+export function readPrefs($: EngineInterface) {
+  return read($, prefs)
+}

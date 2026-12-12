@@ -20,6 +20,12 @@ const PANE = {
   },
 } as const
 
+/** A hero's sprite among a drawing's Svgs: the guild's are 18×18 units, the cards' drawings are not. */
+const isSprite = (svg: { props: Record<string, unknown> }) => String(svg.props.source).includes('viewBox="0 0 18 18"')
+
+/** The guild tests' clock: a test moves it on to let a one-shot end. */
+const clock = { t: 1_000_000 }
+
 /** The pane speaks English until the person picks another language. */
 const EN = DICTS.en
 const { wait: WAIT, waitLowMana: WAIT_LOW_MANA, done: DONE } = EN
@@ -139,6 +145,8 @@ test('the pane lists the skills used, this session and in all', async ($, on) =>
   await $.skill.prompt({ ...ask, skill: 'plugin-authoring' })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  // The counts land unawaited, so the skill never waits on them: draw again once they have.
+  await ui.redraw()
   expect((await ui.find({ type: 'Text', text: /^Skills$/ }))?.text).toBe('Skills')
   expect((await ui.find({ type: 'Text', text: /plugin-authoring/ }))?.text).toContain('plugin-authoring')
   expect((await ui.find({ type: 'Text', text: /^2 \/ 2$/ }))?.text).toBe('2 / 2')
@@ -205,7 +213,7 @@ test('the crew wears pixel sprites off the terminal and emoji on it', async ($, 
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
   const desk = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  const sprites = await desk.findAll({ type: 'Svg' })
+  const sprites = (await desk.findAll({ type: 'Svg' })).filter(isSprite)
   expect(sprites).toHaveLength(2)
   expect(JSON.stringify(sprites[0])).toContain('Claude')
   expect(JSON.stringify(sprites[0])).toContain('<rect')
@@ -243,8 +251,11 @@ function guild(
     value: isPaneUp ? [{ id: 'cost-stats', title: 'Spend', isShown: true, isFocused: false, isPlaced: true }] : [],
   }))
   on('ui.status', () => ({ value: undefined }))
-  on('clock.now', () => ({ value: 1_000_000 }))
+  clock.t = 1_000_000
+  on('clock.now', () => ({ value: clock.t }))
   on('clock.every', () => ({ value: undefined }))
+  on('clock.after', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined }))
   on('store.get', (_, e) => ({ value: store[(e as { key: string }).key] }))
   on('store.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
@@ -311,7 +322,7 @@ test("a hero's rank grows with its actions, and its sprite with it", async ($, o
   /** Claude's sprite as the desktop pane draws it now. */
   const look = async () => {
     const ui = await $.ui.mount(WIDE)
-    const source = (await ui.findAll({ type: 'Svg' }))[0]?.props.source
+    const source = (await ui.findAll({ type: 'Svg' })).filter(isSprite)[0]?.props.source
     await ui.unmount()
     return source
   }
@@ -319,6 +330,9 @@ test("a hero's rank grows with its actions, and its sprite with it", async ($, o
   expect(recruit).toContain('<rect')
 
   for (let i = 0; i < 12; i++) await $.tool.call({ tool: 'Bash', command: 'ls' })
+  // The guild looks again as the turn ends; the level-up plays for a moment, then the new rank stands.
+  await $.turn.complete(turn)
+  clock.t += 10_000
   const desk = await $.ui.mount(WIDE)
   expect((await desk.find({ type: 'Text', text: /squire/ }))?.text).toBe('· squire')
   await desk.unmount()
@@ -375,7 +389,7 @@ test('a session started from this one joins the guild as an envoy, comes back an
   const guildText = async () => {
     const ui = await $.ui.mount(WIDE)
     const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text).join(' | ')
-    const sprites = (await ui.findAll({ type: 'Svg' })).length
+    const sprites = (await ui.findAll({ type: 'Svg' })).filter(isSprite).length
     await ui.unmount()
     return { texts, sprites }
   }

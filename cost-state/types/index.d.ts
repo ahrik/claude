@@ -34,6 +34,8 @@ export type Stats = {
   ctxPercent?: number
   cacheWarm?: boolean
   cacheTtl?: string
+  /** When the prompt cache expires unless a request reads it first, in `$.clock.now()`'s ms. */
+  cacheExpiresAt?: number
   rateLimits: Limit[]
   prompts: number
   turns: number
@@ -77,8 +79,37 @@ export type Crew = {
   agents: Hero[]
 }
 
+/** How alarming a figure is: calm, notice (50%), warn (80%), critical (92% of the context, 90% of a limit). */
+export type Level = 'calm' | 'notice' | 'warn' | 'critical'
+
+/** A one-shot animation: it plays once as it mounts and is drawn for its few seconds. */
+export type FxKind = 'levelUp' | 'fall' | 'promote' | 'coins' | 'freeze' | 'restore'
+
+export type FxEvent = {
+  id: string
+  kind: FxKind
+  at: number
+  /** The hero it happens to: 'main' for Claude, else an agent's id. */
+  hero?: string
+  /** `restore`: the share of the context used before the mana came back. */
+  from?: number
+}
+
+export type Alerts = {
+  /** The context's level last announced; it falls back only 5 points below its threshold. */
+  ctx: Level
+  /** Each rate-limit window's level last announced, by its kind. */
+  limits: Record<string, Level>
+  /** The title reached by the session's spend, once known: a higher one is cheered. */
+  title?: number
+  events: FxEvent[]
+}
+
+/** What the person turned on or off: the sound (off at first), the mascot and the notifications (on). */
+export type FxPrefs = { isSoundOn: boolean; isMascotOn: boolean; isNotifyOn: boolean }
+
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs> }
   }
 }

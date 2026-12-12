@@ -1,0 +1,202 @@
+import type { Level } from './fx'
+
+/**
+ * The mascot beside the prompt: a little wizard, Claude's own sprite made small, drawn in text
+ * with half blocks (`▀▄`), two pixels a cell, so it needs no Svg. Each mood is a few frames
+ * played in turn: dozing, casting while Claude works, sweating as the mana runs low,
+ * panicking when it is nearly gone, cheering at good news.
+ */
+
+export type Mood = 'doze' | 'cast' | 'sweat' | 'panic' | 'cheer'
+
+/** The canvas: 14 pixels wide and tall, 14 columns and 7 rows of text. */
+export const MASCOT_W = 14
+export const MASCOT_H = 14
+
+const WIZARD = [
+  '.....A......',
+  '....HHH.....',
+  '...HHHHH....',
+  '..hhhhhhh...',
+  '...SESES..O.',
+  '...WWWWW..B.',
+  '..CCWWWCCCB.',
+  '.CCCCWCCC.B.',
+  '.CCCCCCCC.B.',
+  '..CCCCCC..B.',
+  '..cc..cc..B.',
+  '..KK..KK..B.',
+]
+
+const BASE: Record<string, string> = {
+  A: '#ffd84a',
+  H: '#d97757',
+  h: '#b5603f',
+  S: '#f5cfa5',
+  E: '#2a1f1a',
+  W: '#ececec',
+  C: '#d97757',
+  c: '#a14f33',
+  K: '#2a1f1a',
+  B: '#8b5a2b',
+  g: '#ffd84a', // gold sparks
+  d: '#7ad7ff', // a drop of sweat
+  r: '#ff3b3b', // the alarm's red
+  z: '#7aa2f7', // sleep
+  x: '#ffffff', // white
+}
+
+/** The orb atop the staff, in the mana's color by level. */
+const ORB: Record<Level, [string, string]> = {
+  calm: ['#4f8cff', '#9cc0ff'],
+  notice: ['#e0a03a', '#ffd27a'],
+  warn: ['#e5534b', '#ff9a8f'],
+  critical: ['#ff2d2d', '#ffffff'],
+}
+
+type Grid = string[][]
+
+const blank = (): Grid => Array.from({ length: MASCOT_H }, () => Array.from({ length: MASCOT_W }, () => '.'))
+
+/** Lays rows on the grid at (x, y); '.' leaves what is under it. */
+const lay = (grid: Grid, rows: readonly string[], x: number, y: number) => {
+  rows.forEach((row, dy) =>
+    row.split('').forEach((ch, dx) => {
+      const line = grid[y + dy]
+      if (ch !== '.' && line && x + dx >= 0 && x + dx < MASCOT_W) line[x + dx] = ch
+    }),
+  )
+  return grid
+}
+
+/** The wizard with a few cells changed: `[x, y, letter]`, in the wizard's own coordinates. */
+const wizard = (changes: readonly [number, number, string][] = []) => {
+  const rows = WIZARD.map(r => r.split(''))
+  for (const [x, y, ch] of changes) if (rows[y]) rows[y]![x] = ch
+  return rows.map(r => r.join(''))
+}
+
+/** One frame: the wizard at an offset from its resting place (1, 2), and extras on the canvas. */
+const frame = (body: readonly string[], dx = 0, dy = 0, extras: [readonly string[], number, number][] = []) => {
+  const grid = lay(blank(), body, 1 + dx, 2 + dy)
+  for (const [rows, x, y] of extras) lay(grid, rows, x, y)
+  return grid.map(r => r.join(''))
+}
+
+const CLOSED_EYES: [number, number, string][] = [
+  [4, 4, 'c'],
+  [6, 4, 'c'],
+]
+const WIDE_EYES: [number, number, string][] = [
+  [4, 4, 'x'],
+  [6, 4, 'x'],
+  [4, 3, 'E'],
+  [6, 3, 'E'],
+]
+/** The orb bright: `o` is drawn in the orb's second color. */
+const ORB_BRIGHT: [number, number, string] = [10, 4, 'o']
+
+export type MascotAnim = { frames: string[][]; ms: number; palette: Record<string, string> }
+
+/** The frames of a mood and how long each shows; the orb takes the context's level. */
+export function mascotFrames(mood: Mood, level: Level = 'calm'): MascotAnim {
+  const [orb, glow] = ORB[level]
+  const palette = { ...BASE, O: orb, o: glow }
+  switch (mood) {
+    case 'doze': {
+      const body = wizard(CLOSED_EYES)
+      return {
+        ms: 600,
+        palette,
+        frames: [
+          frame(body),
+          frame(body, 0, 0, [[['z'], 12, 3]]),
+          frame(body, 0, 0, [[['zz', '.z', 'zz'], 11, 0]]),
+        ],
+      }
+    }
+    case 'cast': {
+      const sparks = [
+        [['g'], 10, 5],
+        [['g'], 12, 7],
+        [['g'], 12, 5],
+        [['g'], 10, 7],
+      ] as const
+      return {
+        ms: 150,
+        palette,
+        frames: sparks.map(([rows, x, y], i) =>
+          frame(wizard(i % 2 ? [ORB_BRIGHT] : [[5, 0, 'x']]), 0, 0, [[rows, x, y]]),
+        ),
+      }
+    }
+    case 'sweat': {
+      const drop = (y: number): [readonly string[], number, number][] => (y < 0 ? [] : [[['d'], 2, y]])
+      return {
+        ms: 220,
+        palette,
+        frames: [5, 6, 7, -1].map((y, i) => frame(wizard(i % 2 ? [ORB_BRIGHT] : []), 0, 0, drop(y))),
+      }
+    }
+    case 'panic': {
+      const bang: [readonly string[], number, number] = [['r', 'r', '.', 'r'], 0, 1]
+      return {
+        ms: 110,
+        palette,
+        frames: [-1, 1, -1, 1].map((dx, i) =>
+          frame(wizard([...WIDE_EYES, ...(i % 2 ? [ORB_BRIGHT] : [])]), dx, 0, i < 2 ? [bang] : []),
+        ),
+      }
+    }
+    case 'cheer': {
+      const up: [number, number, string][] = [
+        [1, 6, 'S'],
+        [1, 5, 'C'],
+        ORB_BRIGHT,
+      ]
+      return {
+        ms: 120,
+        palette,
+        frames: [0, -1, -2, -1, 0].map((dy, i) =>
+          frame(wizard(dy < 0 ? up : []), 0, dy, i === 2 ? [[['g.g', '...', 'g.g'], 10, 0]] : i === 1 ? [[['g'], 0, 3]] : []),
+        ),
+      }
+    }
+  }
+}
+
+/** A run of text cells drawn alike: the characters, their color and the cell's ground. */
+export type Run = { text: string; fg?: string; bg?: string }
+
+/**
+ * A frame as rows of text, two pixels a cell: `▀` in the upper pixel's color over the lower's
+ * ground, `▄` where only the lower one is set, a space where neither is. Cells drawn alike are
+ * joined into one run.
+ */
+export function halfBlocks(rows: readonly string[], palette: Record<string, string>): Run[][] {
+  const out: Run[][] = []
+  for (let y = 0; y < rows.length; y += 2) {
+    const runs: Run[] = []
+    const upper = rows[y] ?? ''
+    const lower = rows[y + 1] ?? ''
+    for (let x = 0; x < Math.max(upper.length, lower.length); x++) {
+      const a = palette[upper[x] ?? '.']
+      const b = palette[lower[x] ?? '.']
+      const cell: Run =
+        a && b ? (a === b ? { text: '█', fg: a } : { text: '▀', fg: a, bg: b }) : a ? { text: '▀', fg: a } : b ? { text: '▄', fg: b } : { text: ' ' }
+      const last = runs[runs.length - 1]
+      if (last && last.fg === cell.fg && last.bg === cell.bg) last.text += cell.text
+      else runs.push(cell)
+    }
+    out.push(runs)
+  }
+  return out
+}
+
+/** The mood for what the session is doing and how much mana is left. */
+export function moodOf(o: { isWorking: boolean; level: Level; isCheering?: boolean }): Mood {
+  if (o.isCheering) return 'cheer'
+  if (o.level === 'critical') return 'panic'
+  if (o.level === 'warn') return 'sweat'
+  return o.isWorking ? 'cast' : 'doze'
+}

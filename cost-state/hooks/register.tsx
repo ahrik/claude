@@ -320,10 +320,11 @@ export const register: Register = on => {
 
   // The terminal scrolls a Box of its own; the other surfaces scroll the whole tree, so there
   // the crew floats over it, moved to the window's bottom at each scroll. A Claude Code that
-  // refuses either tree gets the older layout from the catch.
+  // refuses the terminal's scrolling Box (this build does) floats the crew there too; on the
+  // other surfaces a refused tree gets the older layout.
   on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) =>
     drawPane($, e, e.surface === 'terminal' ? 'scroll' : 'float'),
-  ).catch(($, e) => drawPane($, e, 'flow'))
+  ).catch(($, e) => drawPane($, e, e.surface === 'terminal' ? 'float' : 'flow'))
 }
 
 /**

@@ -221,6 +221,9 @@ export const register: Register = on => {
     return { text: (await read($, isPaneWanted)) ? 'Панель расходов открыта.' : 'Панель расходов скрыта.' }
   })
 
+  // Bookkeeping hooks never stand in an event's way: if one fails, its `.catch` lets the event
+  // go on (or keeps what `next` already settled to).
+
   // Closing the pane with its own close mark counts as hiding it.
   on('ui.close', async ($, e, next) => {
     const ran = await next(e)
@@ -229,7 +232,7 @@ export const register: Register = on => {
       await $.store.set('isPaneWanted', false)
     }
     return ran
-  })
+  }).catch(($, e, next) => next(e))
 
   // A one-row band above the prompt: the session's cost and a button that shows or hides the pane.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -268,7 +271,7 @@ export const register: Register = on => {
     void update($, stats, s => ({ ...s, prompts: s.prompts + 1, turnStartUsd: s.costUsd })).catch(() => undefined)
     crewPrompt($)
     return next(e)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
     // Bookkeeping never holds up the tool call.
@@ -283,13 +286,13 @@ export const register: Register = on => {
     const ran = await next(e)
     crewToolDone($, t)
     return ran
-  })
+  }).catch(($, e, next) => next(e))
 
   on('agent.spawn', async ($, e, next) => {
     const ran = await next(e)
     crewWake($)
     return ran
-  })
+  }).catch(($, e, next) => next(e))
 
   on('turn.complete', async ($, e, next) => {
     const ran = await next(e)

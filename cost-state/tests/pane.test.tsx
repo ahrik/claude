@@ -135,7 +135,7 @@ test('the pane lists the skills used, this session and in all', async ($, on) =>
   await ui.unmount()
 })
 
-test('in a short pane the pinned crew keeps to half its rows', async ($, on) => {
+test('in a short pane the pinned crew keeps to half its rows, on the terminal and the desktop', async ($, on) => {
   const agent = (id: string, description: string) => ({
     id, description, type: 'Explore', status: 'running' as const, kind: 'local_agent' as const, taskStatus: 'running' as const,
     label: description, startTime: 990_000, cwd: '/', tokenCount: 1000, tokenSamples: [],
@@ -154,11 +154,14 @@ test('in a short pane the pinned crew keeps to half its rows', async ($, on) => 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   // 20 rows: the crew gets 10, room for its frame, header, one hero more than Claude and the "+N" row.
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, scroll: { offset: 0, bodyRows: 20 } } })
-  expect((await ui.find({ type: 'Text', text: /Claude$/ }))?.text).toContain('Claude')
-  expect((await ui.find({ type: 'Text', text: /First helper/ }))?.text).toContain('First helper')
-  expect(await ui.find({ type: 'Text', text: /Second helper/ })).toBeUndefined()
-  expect((await ui.find({ type: 'Text', text: /^\+2 ещё$/ }))?.text).toBe('+2 ещё')
-  expect((await ui.find({ type: 'Text', text: /^Сегодня$/ }))?.text).toBe('Сегодня')
-  await ui.unmount()
+  // The terminal pins it under a scrolling Box; the desktop floats it over the scrolled tree.
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface, props: { ...PANE.props, scroll: { offset: 7, bodyRows: 20 } } })
+    expect((await ui.find({ type: 'Text', text: /Claude$/ }))?.text).toContain('Claude')
+    expect((await ui.find({ type: 'Text', text: /First helper/ }))?.text).toContain('First helper')
+    expect(await ui.find({ type: 'Text', text: /Second helper/ })).toBeUndefined()
+    expect((await ui.find({ type: 'Text', text: /^\+2 ещё$/ }))?.text).toBe('+2 ещё')
+    expect((await ui.find({ type: 'Text', text: /^Сегодня$/ }))?.text).toBe('Сегодня')
+    await ui.unmount()
+  }
 })

@@ -337,17 +337,23 @@ export const register: Register = on => {
     return ran
   })
 
-  // A Claude Code without `overflowY` refuses the pinned layout; the catch draws the older one.
-  on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) => drawPane($, e, true)).catch(($, e) =>
-    drawPane($, e, false),
-  )
+  // The terminal scrolls a Box of its own; the other surfaces scroll the whole tree, so there
+  // the crew floats over it, moved to the window's bottom at each scroll. A Claude Code that
+  // refuses either tree gets the older layout from the catch.
+  on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) =>
+    drawPane($, e, e.surface === 'terminal' ? 'scroll' : 'float'),
+  ).catch(($, e) => drawPane($, e, 'flow'))
 }
 
 /**
- * The cost pane. With `canPin`, the stats scroll and the crew stays pinned under them;
- * without, the whole tree scrolls and a spacer pushes the crew down while there is room.
+ * How the pane keeps the crew at its bottom:
+ * - `scroll`: the stats scroll in a Box of their own, the crew under them stays put (terminal);
+ * - `float`: the whole tree scrolls, the crew floats over it at the window's bottom (desktop);
+ * - `flow`: the whole tree scrolls, a spacer pushes the crew down while there is room.
  */
-async function drawPane($: EngineInterface, e: RenderInput, canPin: boolean) {
+type Layout = 'scroll' | 'float' | 'flow'
+
+async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const { Box, Text } = $.ui.resolve(e)
   const s = await read($, stats)
   const cols = Math.max(20, (e.props as { bodyColumns?: number }).bodyColumns ?? e.viewport?.columns ?? 32)
@@ -365,9 +371,11 @@ async function drawPane($: EngineInterface, e: RenderInput, canPin: boolean) {
     </Box>
   )
 
-  const bodyRows = (e.props as { scroll?: { bodyRows?: number } }).scroll?.bodyRows ?? 0
-  // The crew stays pinned under the scrolling stats, so it keeps to half the pane at most.
-  const crewTree = await renderCrew($, e, cols, false, canPin && bodyRows > 0 ? Math.floor(bodyRows / 2) : undefined)
+  const scroll = (e.props as { scroll?: { offset?: number; bodyRows?: number } }).scroll
+  const bodyRows = scroll?.bodyRows ?? 0
+  const isPinned = layout !== 'flow' && bodyRows > 0
+  // A pinned crew keeps to half the pane at most, so the stats keep room to show.
+  const crew = await renderCrew($, e, cols, false, isPinned ? Math.floor(bodyRows / 2) : undefined)
   const skills = Object.entries(await read($, skillsUsed)).sort((a, b) => b[1].n - a[1].n)
   const topTools = Object.entries(s.tools)
     .sort((a, b) => b[1] - a[1])
@@ -468,13 +476,38 @@ async function drawPane($: EngineInterface, e: RenderInput, canPin: boolean) {
       </Text>
     </Box>
   )
+  const crewRows = crew.rows + 2 // and the frame
   const crewBox = (
     <Box flexShrink={0} borderStyle="round" borderColor="claude" paddingX={1} flexDirection="column">
-      {crewTree}
+      {crew.tree}
     </Box>
   )
 
-  if (canPin) {
+  if (layout === 'float' && isPinned) {
+    const columns = (e.props as { bodyColumns?: number }).bodyColumns ?? cols
+    return (
+      <Box flexDirection="column" minHeight={bodyRows}>
+        {statsTree}
+        {/* Room under the stats, so the floating crew never covers their last rows. */}
+        <Box flexShrink={0} height={crewRows} />
+        <Box
+          position="absolute"
+          top={(scroll?.offset ?? 0) + bodyRows - crewRows}
+          left={0}
+          width={columns}
+          height={crewRows}
+          backgroundColor="background"
+          borderStyle="round"
+          borderColor="claude"
+          paddingX={1}
+          flexDirection="column"
+        >
+          {crew.tree}
+        </Box>
+      </Box>
+    )
+  }
+  if (layout === 'scroll') {
     return (
       <Box flexDirection="column">
         <Box overflowY="scroll" flexDirection="column">

@@ -231,8 +231,8 @@ export async function crewTurnDone($: EngineInterface, agentId?: string) {
 }
 
 /**
- * The crew section drawn at the bottom of the cost pane: two rows a hero.
- * `maxRows`, when given, caps the heroes shown so the section and its frame fit in it.
+ * The crew section drawn at the bottom of the cost pane: two rows a hero, and the rows
+ * it takes. `maxRows`, when given, caps the heroes shown so the section and its frame fit in it.
  */
 export async function renderCrew(
   $: EngineInterface,
@@ -264,7 +264,9 @@ export async function renderCrew(
   const done = c.agents.filter(hero => hero.status === 'completed').length
   const laneW = Math.max(6, Math.min(14, Math.floor(cols / 3)))
 
-  return (
+  // Every hero is one gap and two one-line rows, so the section's height is known before drawing.
+  const rows = 1 + heroes.length * 3 + (extra > 0 ? 1 : 0)
+  const tree = (
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between">
         <Text bold color="claude">
@@ -311,4 +313,5 @@ export async function renderCrew(
       {extra > 0 && <Text dimColor>+{extra} ещё</Text>}
     </Box>
   )
+  return { tree, rows }
 }

@@ -128,7 +128,7 @@ test('the pane lists the skills used, this session and in all', async ($, on) =>
   await $.skill.prompt({ ...ask, skill: 'plugin-authoring' })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect((await ui.find({ type: 'Text', text: /СКИЛЛЫ/ }))?.text).toBe('СКИЛЛЫ')
+  expect((await ui.find({ type: 'Text', text: /^Скиллы$/ }))?.text).toBe('Скиллы')
   expect((await ui.find({ type: 'Text', text: /plugin-authoring/ }))?.text).toContain('plugin-authoring')
   expect((await ui.find({ type: 'Text', text: /^2 \/ 2$/ }))?.text).toBe('2 / 2')
   expect((await ui.find({ type: 'Text', text: /^1 \/ 5$/ }))?.text).toBe('1 / 5')
@@ -164,4 +164,41 @@ test('in a short pane the pinned crew keeps to half its rows, on the terminal an
     expect((await ui.find({ type: 'Text', text: /^Сегодня$/ }))?.text).toBe('Сегодня')
     await ui.unmount()
   }
+})
+
+test('the crew wears pixel sprites off the terminal and emoji on it', async ($, on) => {
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.status', () => ({ value: undefined }))
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('clock.every', () => ({ value: undefined }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('command.register', () => ({ value: { command: 'spend' } }))
+  on('session.usage', () => ({ value: { startedAt: 990_000, context: { tokens: 0, window: 200_000, percent: 0 }, rateLimits: [], cost: { usd: 0 } } }))
+  on('agent.list', () => ({
+    value: [
+      {
+        id: 'a1', description: 'Map the repo', type: 'Plan', status: 'completed', kind: 'local_agent',
+        taskStatus: 'completed', label: 'Done', startTime: 990_000, cwd: '/', tokenCount: 1000,
+        tokenSamples: [], contextWindowSize: 200_000, hasRow: true,
+      },
+    ],
+  }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  const desk = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const sprites = await desk.findAll({ type: 'Svg' })
+  expect(sprites).toHaveLength(2)
+  expect(JSON.stringify(sprites[0])).toContain('Claude')
+  expect(JSON.stringify(sprites[0])).toContain('<rect')
+  expect((await desk.find({ type: 'Text', text: /финишировал/ }))?.text).toContain('финишировал')
+  expect((await desk.find({ type: 'Text', text: /🏆 1/ }))?.text).toContain('🏆 1')
+  await desk.unmount()
+
+  const term = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await term.find({ type: 'Svg' })).toBeUndefined()
+  expect((await term.find({ type: 'Text', text: /Claude$/ }))?.text).toBe('🧙 Claude')
+  expect((await term.find({ type: 'Text', text: /Map the repo/ }))?.text).toBe('🧭 Map the repo')
+  await term.unmount()
 })

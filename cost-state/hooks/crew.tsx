@@ -230,8 +230,17 @@ export async function crewTurnDone($: EngineInterface, agentId?: string) {
   await refresh($, false).catch(() => undefined)
 }
 
-/** The crew section drawn at the bottom of the cost pane: two rows a hero. */
-export async function renderCrew($: EngineInterface, e: RenderInput, cols: number, isWorkingNow: boolean) {
+/**
+ * The crew section drawn at the bottom of the cost pane: two rows a hero.
+ * `maxRows`, when given, caps the heroes shown so the section and its frame fit in it.
+ */
+export async function renderCrew(
+  $: EngineInterface,
+  e: RenderInput,
+  cols: number,
+  isWorkingNow: boolean,
+  maxRows?: number,
+) {
   const { Box, Text } = $.ui.resolve(e)
   const c = await read($, crew)
   const isWorking = isWorkingNow || c.main.isWorking
@@ -246,7 +255,9 @@ export async function renderCrew($: EngineInterface, e: RenderInput, cols: numbe
     ctxPercent: c.main.ctxPercent,
     actions: c.main.actions,
   }
-  const heroes = [mainHero, ...c.agents].slice(0, 8)
+  // Frame 2 + header 1 + the "+N ещё" row 1; each hero takes 3 (a gap and two rows).
+  const fit = maxRows === undefined ? 8 : Math.floor((maxRows - 4) / 3)
+  const heroes = [mainHero, ...c.agents].slice(0, Math.max(1, Math.min(8, fit)))
   const extra = 1 + c.agents.length - heroes.length
 
   const inPlay = [mainHero, ...c.agents].filter(hero => isActive(hero.status)).length

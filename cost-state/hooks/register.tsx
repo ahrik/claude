@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, SessionUsage, SessionMeasureInput } from 'claude-code'
+import type { EngineInterface, Register, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
 import type { SkillUse, Stats, Totals } from '../types'
 import { crewPrompt, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
@@ -337,132 +337,159 @@ export const register: Register = on => {
     return ran
   })
 
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
-    const s = await read($, stats)
-    const cols = Math.max(20, (e.props as { bodyColumns?: number }).bodyColumns ?? e.viewport?.columns ?? 32)
-    const barW = Math.max(6, Math.min(20, cols - 14))
+  // A Claude Code without `overflowY` refuses the pinned layout; the catch draws the older one.
+  on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) => drawPane($, e, true)).catch(($, e) =>
+    drawPane($, e, false),
+  )
+}
 
-    const Head = ({ children }: { children: string }) => (
-      <Text bold color="claude">
-        {children}
-      </Text>
-    )
-    const Row = ({ k, v }: { k: string; v: string }) => (
-      <Box flexDirection="row" justifyContent="space-between">
-        <Text dimColor>{k}</Text>
-        <Text>{v}</Text>
+/**
+ * The cost pane. With `canPin`, the stats scroll and the crew stays pinned under them;
+ * without, the whole tree scrolls and a spacer pushes the crew down while there is room.
+ */
+async function drawPane($: EngineInterface, e: RenderInput, canPin: boolean) {
+  const { Box, Text } = $.ui.resolve(e)
+  const s = await read($, stats)
+  const cols = Math.max(20, (e.props as { bodyColumns?: number }).bodyColumns ?? e.viewport?.columns ?? 32)
+  const barW = Math.max(6, Math.min(20, cols - 14))
+
+  const Head = ({ children }: { children: string }) => (
+    <Text bold color="claude">
+      {children}
+    </Text>
+  )
+  const Row = ({ k, v }: { k: string; v: string }) => (
+    <Box flexDirection="row" justifyContent="space-between">
+      <Text dimColor>{k}</Text>
+      <Text>{v}</Text>
+    </Box>
+  )
+
+  const bodyRows = (e.props as { scroll?: { bodyRows?: number } }).scroll?.bodyRows ?? 0
+  // The crew stays pinned under the scrolling stats, so it keeps to half the pane at most.
+  const crewTree = await renderCrew($, e, cols, false, canPin && bodyRows > 0 ? Math.floor(bodyRows / 2) : undefined)
+  const skills = Object.entries(await read($, skillsUsed)).sort((a, b) => b[1].n - a[1].n)
+  const topTools = Object.entries(s.tools)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+  const elapsed = s.startedAt > 0 && s.now > 0 ? s.now - s.startedAt : 0
+
+  const statsTree = (
+    <Box flexDirection="column" gap={1}>
+      <Box flexDirection="column">
+        <Head>РАСХОДЫ</Head>
+        <Box flexDirection="row" justifyContent="space-between">
+          <Text dimColor>Сессия</Text>
+          <Text bold color="success">
+            {money(s.costUsd)}
+          </Text>
+        </Box>
+        {s.lastTurnUsd !== undefined && <Row k="Последний запрос" v={money(s.lastTurnUsd)} />}
+        {s.turns > 0 && <Row k="В среднем за ход" v={money(s.costUsd / s.turns)} />}
+        <Row k="Сегодня" v={money(s.today.usd)} />
+        <Row k="За всё время" v={money(s.all.usd)} />
       </Box>
-    )
 
-    const crewTree = await renderCrew($, e, cols, false)
-    const skills = Object.entries(await read($, skillsUsed)).sort((a, b) => b[1].n - a[1].n)
-    const bodyRows = (e.props as { scroll?: { bodyRows?: number } }).scroll?.bodyRows ?? 0
-    const topTools = Object.entries(s.tools)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
-    const elapsed = s.startedAt > 0 && s.now > 0 ? s.now - s.startedAt : 0
-
-    return (
-      <Box flexDirection="column" minHeight={bodyRows}>
-      <Box flexDirection="column" gap={1}>
-        <Box flexDirection="column">
-          <Head>РАСХОДЫ</Head>
-          <Box flexDirection="row" justifyContent="space-between">
-            <Text dimColor>Сессия</Text>
-            <Text bold color="success">
-              {money(s.costUsd)}
+      <Box flexDirection="column">
+        <Head>КОНТЕКСТ</Head>
+        {s.ctxPercent === undefined ? (
+          <Text dimColor>Нет данных до первого ответа</Text>
+        ) : (
+          <>
+            <Text>
+              {bar(s.ctxPercent, barW)} {s.ctxPercent}%
             </Text>
-          </Box>
-          {s.lastTurnUsd !== undefined && <Row k="Последний запрос" v={money(s.lastTurnUsd)} />}
-          {s.turns > 0 && <Row k="В среднем за ход" v={money(s.costUsd / s.turns)} />}
-          <Row k="Сегодня" v={money(s.today.usd)} />
-          <Row k="За всё время" v={money(s.all.usd)} />
-        </Box>
+            <Row k="Заполнено" v={`${tok(s.ctxTokens ?? 0)} / ${tok(s.ctxWindow)}`} />
+          </>
+        )}
+        {s.cacheWarm !== undefined && (
+          <Row k="Кэш промпта" v={s.cacheWarm ? `тёплый (${s.cacheTtl ?? ''})` : 'остыл'} />
+        )}
+      </Box>
 
-        <Box flexDirection="column">
-          <Head>КОНТЕКСТ</Head>
-          {s.ctxPercent === undefined ? (
-            <Text dimColor>Нет данных до первого ответа</Text>
-          ) : (
-            <>
-              <Text>
-                {bar(s.ctxPercent, barW)} {s.ctxPercent}%
-              </Text>
-              <Row k="Заполнено" v={`${tok(s.ctxTokens ?? 0)} / ${tok(s.ctxWindow)}`} />
-            </>
-          )}
-          {s.cacheWarm !== undefined && (
-            <Row k="Кэш промпта" v={s.cacheWarm ? `тёплый (${s.cacheTtl ?? ''})` : 'остыл'} />
-          )}
-        </Box>
+      <Box flexDirection="column">
+        <Head>ТОКЕНЫ</Head>
+        <Row k="Вход" v={tok(s.tokens.input)} />
+        <Row k="Выход" v={tok(s.tokens.output)} />
+        <Row k="Кэш: чтение" v={tok(s.tokens.cacheRead)} />
+        <Row k="Кэш: запись" v={tok(s.tokens.cacheWrite)} />
+      </Box>
 
-        <Box flexDirection="column">
-          <Head>ТОКЕНЫ</Head>
-          <Row k="Вход" v={tok(s.tokens.input)} />
-          <Row k="Выход" v={tok(s.tokens.output)} />
-          <Row k="Кэш: чтение" v={tok(s.tokens.cacheRead)} />
-          <Row k="Кэш: запись" v={tok(s.tokens.cacheWrite)} />
-        </Box>
+      <Box flexDirection="column">
+        <Head>АКТИВНОСТЬ</Head>
+        <Row k="Длительность" v={dur(elapsed)} />
+        <Row k="Claude работал" v={dur(s.turnMs)} />
+        <Row k="Сообщений / ходов" v={`${s.prompts} / ${s.turns}`} />
+        <Row k="Вызовов инструментов" v={`${s.toolCalls}`} />
+        {topTools.map(([name, n]) => (
+          <Row k={`  ${short(name.replace(/^mcp__.+?__/, ''), cols - 8)}`} v={`${n}`} />
+        ))}
+      </Box>
 
-        <Box flexDirection="column">
-          <Head>АКТИВНОСТЬ</Head>
-          <Row k="Длительность" v={dur(elapsed)} />
-          <Row k="Claude работал" v={dur(s.turnMs)} />
-          <Row k="Сообщений / ходов" v={`${s.prompts} / ${s.turns}`} />
-          <Row k="Вызовов инструментов" v={`${s.toolCalls}`} />
-          {topTools.map(([name, n]) => (
-            <Row k={`  ${short(name.replace(/^mcp__.+?__/, ''), cols - 8)}`} v={`${n}`} />
-          ))}
-        </Box>
-
-        <Box flexDirection="column">
-          <Head>СКИЛЛЫ</Head>
-          {skills.length === 0 ? (
-            <Text dimColor>В этой сессии не вызывались</Text>
-          ) : (
-            <Box flexDirection="column">
-              <Text dimColor>сессия / всего</Text>
-              {skills.slice(0, 10).map(([name, use]) => (
-                <Row k={`  ${short(name, cols - 10)}`} v={`${use.n} / ${use.total}`} />
-              ))}
-              {skills.length > 10 ? <Text dimColor>+{skills.length - 10} ещё</Text> : null}
-            </Box>
-          )}
-        </Box>
-
-        {s.rateLimits.length > 0 && (
+      <Box flexDirection="column">
+        <Head>СКИЛЛЫ</Head>
+        {skills.length === 0 ? (
+          <Text dimColor>В этой сессии не вызывались</Text>
+        ) : (
           <Box flexDirection="column">
-            <Head>ЛИМИТЫ</Head>
-            {s.rateLimits.map(r => (
-              <Box flexDirection="column">
-                <Row k={limitName(r.kind)} v={`${r.percentUsed}%${r.resetsAt ? ` · до ${hhmm(r.resetsAt)}` : ''}`} />
-                <Text color={r.percentUsed >= 80 ? 'error' : r.percentUsed >= 50 ? 'warning' : 'success'}>
-                  {bar(r.percentUsed, barW)}
-                </Text>
-              </Box>
+            <Text dimColor>сессия / всего</Text>
+            {skills.slice(0, 10).map(([name, use]) => (
+              <Row k={`  ${short(name, cols - 10)}`} v={`${use.n} / ${use.total}`} />
             ))}
+            {skills.length > 10 ? <Text dimColor>+{skills.length - 10} ещё</Text> : null}
           </Box>
         )}
+      </Box>
 
+      {s.rateLimits.length > 0 && (
         <Box flexDirection="column">
-          <Head>ВСЕГО</Head>
-          <Row k="Сессий сегодня / всего" v={`${s.today.sessions} / ${s.all.sessions}`} />
-          <Row k="Ходов всего" v={`${s.all.turns}`} />
-          <Row k="Инструментов всего" v={`${s.all.toolCalls}`} />
-          <Row k="Выход токенов всего" v={tok(s.all.outputTokens)} />
+          <Head>ЛИМИТЫ</Head>
+          {s.rateLimits.map(r => (
+            <Box flexDirection="column">
+              <Row k={limitName(r.kind)} v={`${r.percentUsed}%${r.resetsAt ? ` · до ${hhmm(r.resetsAt)}` : ''}`} />
+              <Text color={r.percentUsed >= 80 ? 'error' : r.percentUsed >= 50 ? 'warning' : 'success'}>
+                {bar(r.percentUsed, barW)}
+              </Text>
+            </Box>
+          ))}
         </Box>
+      )}
 
-        <Text dimColor>
-          Оценка по прайсу, не счёт.{s.hasUnknownPrice ? ' Есть модель без цены.' : ''}
-        </Text>
+      <Box flexDirection="column">
+        <Head>ВСЕГО</Head>
+        <Row k="Сессий сегодня / всего" v={`${s.today.sessions} / ${s.all.sessions}`} />
+        <Row k="Ходов всего" v={`${s.all.turns}`} />
+        <Row k="Инструментов всего" v={`${s.all.toolCalls}`} />
+        <Row k="Выход токенов всего" v={tok(s.all.outputTokens)} />
       </Box>
-      {/* Pushes the crew to the bottom of the pane while there is room. */}
-      <Box flexGrow={1} minHeight={1} />
-      <Box borderStyle="round" borderColor="claude" paddingX={1} flexDirection="column">
-        {crewTree}
-      </Box>
+
+      <Text dimColor>
+        Оценка по прайсу, не счёт.{s.hasUnknownPrice ? ' Есть модель без цены.' : ''}
+      </Text>
+    </Box>
+  )
+  const crewBox = (
+    <Box flexShrink={0} borderStyle="round" borderColor="claude" paddingX={1} flexDirection="column">
+      {crewTree}
+    </Box>
+  )
+
+  if (canPin) {
+    return (
+      <Box flexDirection="column">
+        <Box overflowY="scroll" flexDirection="column">
+          {statsTree}
+        </Box>
+        {crewBox}
       </Box>
     )
-  })
+  }
+  return (
+    <Box flexDirection="column" minHeight={bodyRows}>
+      {statsTree}
+      {/* Pushes the crew to the bottom of the pane while there is room. */}
+      <Box flexGrow={1} minHeight={1} />
+      {crewBox}
+    </Box>
+  )
 }

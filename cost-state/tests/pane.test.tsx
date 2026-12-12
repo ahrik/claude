@@ -134,3 +134,31 @@ test('the pane lists the skills used, this session and in all', async ($, on) =>
   expect((await ui.find({ type: 'Text', text: /^1 \/ 5$/ }))?.text).toBe('1 / 5')
   await ui.unmount()
 })
+
+test('in a short pane the pinned crew keeps to half its rows', async ($, on) => {
+  const agent = (id: string, description: string) => ({
+    id, description, type: 'Explore', status: 'running' as const, kind: 'local_agent' as const, taskStatus: 'running' as const,
+    label: description, startTime: 990_000, cwd: '/', tokenCount: 1000, tokenSamples: [],
+    contextWindowSize: 200_000, hasRow: true,
+  })
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.status', () => ({ value: undefined }))
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('clock.every', () => ({ value: undefined }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('command.register', () => ({ value: { command: 'spend' } }))
+  on('session.usage', () => ({ value: { startedAt: 990_000, context: { tokens: 0, window: 200_000, percent: 0 }, rateLimits: [], cost: { usd: 0 } } }))
+  on('agent.list', () => ({ value: [agent('a1', 'First helper'), agent('a2', 'Second helper'), agent('a3', 'Third helper')] }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  // 20 rows: the crew gets 10, room for its frame, header, one hero more than Claude and the "+N" row.
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, scroll: { offset: 0, bodyRows: 20 } } })
+  expect((await ui.find({ type: 'Text', text: /Claude$/ }))?.text).toContain('Claude')
+  expect((await ui.find({ type: 'Text', text: /First helper/ }))?.text).toContain('First helper')
+  expect(await ui.find({ type: 'Text', text: /Second helper/ })).toBeUndefined()
+  expect((await ui.find({ type: 'Text', text: /^\+2 ещё$/ }))?.text).toBe('+2 ещё')
+  expect((await ui.find({ type: 'Text', text: /^Сегодня$/ }))?.text).toBe('Сегодня')
+  await ui.unmount()
+})

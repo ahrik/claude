@@ -28,16 +28,24 @@ export const titleOf = (usd?: number) => (TITLES[titleIndex(usd)] ?? TITLES[0]).
 
 // ---------- a hero's rank, by its actions ----------
 
+// Each step also adds to the hero's sprite (`spriteSvg` takes the index); the top two carry a
+// mark for the terminal, which has no sprite.
 const RANKS = [
-  { from: 0, name: 'новобранец' },
-  { from: 10, name: 'оруженосец' },
-  { from: 30, name: 'рыцарь' },
-  { from: 75, name: 'ветеран' },
-  { from: 150, name: 'мастер' },
-  { from: 300, name: 'легенда' },
+  { from: 0, name: 'новобранец', mark: '' },
+  { from: 10, name: 'оруженосец', mark: '' },
+  { from: 30, name: 'рыцарь', mark: '' },
+  { from: 75, name: 'ветеран', mark: '' },
+  { from: 150, name: 'мастер', mark: '✦' },
+  { from: 300, name: 'легенда', mark: '👑' },
 ] as const
 
-export const rankOf = (actions: number) => RANKS.reduce<string>((at, r) => (actions >= r.from ? r.name : at), RANKS[0].name)
+/** Which rank the actions have reached: 0 for a recruit, up to 5 for a legend. */
+export const rankIndex = (actions: number) => RANKS.reduce((at, r, i) => (actions >= r.from ? i : at), 0)
+
+export const rankOf = (actions: number) => (RANKS[rankIndex(actions)] ?? RANKS[0]).name
+
+/** The terminal's mark of a high rank, or '' below it. */
+export const rankMark = (actions: number) => (RANKS[rankIndex(actions)] ?? RANKS[0]).mark
 
 // ---------- Claude ----------
 

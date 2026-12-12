@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { AgentInfo, EngineInterface, RenderInput } from 'claude-code'
 
 import type { Crew, Hero, HeroStatus } from '../types'
-import { heroLine, rankOf, thinkLine, titleIndex, waitLine } from './lines'
+import { heroLine, rankIndex, rankMark, rankOf, thinkLine, titleIndex, waitLine } from './lines'
 import { emojiOf, spriteSvg } from './sprites'
 import { kit, levelColor, short } from './ui'
 
@@ -288,7 +288,8 @@ export async function renderCrew(
         const elapsed = isOn && hero.startTime > 0 && c.now > 0 ? dur(c.now - hero.startTime) : ''
         const stats = [hero.actions > 0 ? `⚡${hero.actions}` : '', elapsed].filter(Boolean).join(' ')
         const doing = isMain ? hero.doing : heroLine(hero)
-        const rank = `· ${rankOf(hero.actions)}`
+        const rankName = rankOf(hero.actions)
+        const rank = `· ${rankName}`
         const color = STATUS_COLOR[hero.status]
         const hp =
           hero.ctxPercent === undefined ? null : (
@@ -301,8 +302,8 @@ export async function renderCrew(
               {/* Five columns and two rows hold a 30 px sprite on every desktop type size. */}
               <Box flexShrink={0} width={5} height={2} justifyContent="center" alignItems="center">
                 <Svg
-                  source={spriteSvg(hero.type, hero.status, isMain)}
-                  alt={`${hero.name}: ${STATUS_WORD[hero.status]}`}
+                  source={spriteSvg(hero.type, hero.status, isMain, rankIndex(hero.actions))}
+                  alt={`${hero.name}, ${rankName}: ${STATUS_WORD[hero.status]}`}
                   width={30}
                   height={30}
                   isInteractive
@@ -351,6 +352,8 @@ export async function renderCrew(
         }
 
         const icon = hero.status === 'running' ? (SPIN[c.frame % SPIN.length] ?? '⠋') : STATUS_ICON[hero.status]
+        // No sprite here to wear the rank: a master and a legend carry a mark by it instead.
+        const mark = rankMark(hero.actions)
         return (
           <Box flexDirection="column" marginTop={1}>
             <Box flexDirection="row" justifyContent="space-between">
@@ -362,7 +365,7 @@ export async function renderCrew(
                 </Box>
                 <Box flexShrink={4}>
                   <Text dimColor wrap="truncate-end">
-                    {rank}
+                    {mark ? `${rank} ${mark}` : rank}
                   </Text>
                 </Box>
               </Box>

@@ -10,7 +10,7 @@ A side pane for Claude Code that keeps the session's spend and statistics in vie
 - **Активность** — session length, time Claude spent working, messages, turns and the most used tools.
 - **Скиллы** — skills used this session and in all sessions.
 - **Лимиты** — the 5-hour and 7-day rate-limit windows, on a subscription.
-- **Экипаж** — Claude and every subagent or teammate, game-style: who is running and what each one is doing.
+- **Гильдия** — Claude and every subagent or teammate as a fantasy guild: who is on a quest and what each one is doing. Claude addresses you by a title that rises with the session's spend (сударь → барон → граф → герцог → ваше величество, announced once), each hero earns a rank by its actions (новобранец → … → легенда), and the status lines speak in each hero's own manner, of mana when the context runs low.
 
 A row above the prompt shows the cost and a button that shows or hides the pane; `/spend` does the same.
 

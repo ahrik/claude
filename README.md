@@ -22,12 +22,26 @@ At the prompt of a Claude Code terminal session:
 /plugin install cost-stats --marketplace ahrik/claude
 ```
 
-Answer `y` to add the marketplace, then pick a scope (user is first).
+Answer `y` to add the marketplace, then pick a scope (user is first). From Claude Code 2.1.339 on, the marketplace is added without asking.
 
 From a shell:
 
 ```bash
 claude plugin install cost-stats --marketplace ahrik/claude
+```
+
+The `--marketplace` option needs Claude Code 2.1.275 or later for `/plugin install` and 2.1.292 or later for `claude plugin install`. On an older version, add the marketplace first, then install the plugin by its marketplace name, `my-claude-mods`:
+
+```
+/plugin marketplace add ahrik/claude
+/plugin install cost-stats@my-claude-mods
+```
+
+or from a shell:
+
+```bash
+claude plugin marketplace add ahrik/claude
+claude plugin install cost-stats@my-claude-mods
 ```
 
 In the Claude desktop app: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `ahrik/claude`, then **Add plugin**.

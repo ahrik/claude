@@ -2,6 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { AgentInfo, EngineInterface, RenderInput } from 'claude-code'
 
 import type { Crew, Hero, HeroStatus } from '../types'
+import { emojiOf, spriteSvg } from './sprites'
+import { kit, levelColor, short } from './ui'
 
 const initial: Crew = {
   frame: 0,
@@ -34,22 +36,14 @@ const STATUS_WORD: Record<HeroStatus, string> = {
   failed: 'упал',
   killed: 'остановлен',
 }
-const SPRITES: Record<string, string> = {
-  main: '🧙',
-  Explore: '🔭',
-  Plan: '🧭',
-  'general-purpose': '🤖',
-  claude: '🦾',
-  teammate: '👾',
-}
-const SPARE = ['🦊', '🐙', '🦉', '🐝', '🦄', '🐉', '🐢', '🦖']
-
-const sprite = (type: string) => {
-  const known = SPRITES[type]
-  if (known) return known
-  let hash = 0
-  for (const c of type) hash = (hash * 31 + c.charCodeAt(0)) | 0
-  return SPARE[Math.abs(hash) % SPARE.length] ?? '🤖'
+const STATUS_COLOR: Record<HeroStatus, string> = {
+  pending: 'warning',
+  running: 'claude',
+  waiting: 'warning',
+  idle: 'suggestion',
+  completed: 'success',
+  failed: 'error',
+  killed: 'error',
 }
 
 const isActive = (s: HeroStatus) => s === 'running' || s === 'pending' || s === 'waiting'
@@ -74,11 +68,6 @@ const dur = (ms: number) => {
   if (s < 60) return `${s}с`
   const m = Math.floor(s / 60)
   return m < 60 ? `${m}м ${s % 60}с` : `${Math.floor(m / 60)}ч ${m % 60}м`
-}
-
-const short = (text: string, n: number) => {
-  const one = text.replace(/\s+/g, ' ').trim()
-  return one.length > n ? one.slice(0, Math.max(1, n - 1)) + '…' : one
 }
 
 const base = (p: string) => p.split('/').filter(Boolean).pop() ?? p
@@ -231,8 +220,10 @@ export async function crewTurnDone($: EngineInterface, agentId?: string) {
 }
 
 /**
- * The crew section drawn at the bottom of the cost pane: two rows a hero, and the rows
- * it takes. `maxRows`, when given, caps the heroes shown so the section and its frame fit in it.
+ * The crew section drawn at the bottom of the cost pane: a header, then each hero in a gap
+ * and two rows, and the rows it takes. Off the terminal each hero is a pixel sprite in motion
+ * beside its rows; the terminal shows its emoji and a little race track. `maxRows`, when
+ * given, caps the heroes shown so the section and its frame fit in it.
  */
 export async function renderCrew(
   $: EngineInterface,
@@ -241,7 +232,7 @@ export async function renderCrew(
   isWorkingNow: boolean,
   maxRows?: number,
 ) {
-  const { Box, Text } = $.ui.resolve(e)
+  const { Box, Text, Svg, Meter, isTerminal } = kit($, e)
   const c = await read($, crew)
   const isWorking = isWorkingNow || c.main.isWorking
 
@@ -263,37 +254,91 @@ export async function renderCrew(
   const inPlay = [mainHero, ...c.agents].filter(hero => isActive(hero.status)).length
   const done = c.agents.filter(hero => hero.status === 'completed').length
   const laneW = Math.max(6, Math.min(14, Math.floor(cols / 3)))
+  const hpW = Math.max(4, Math.min(8, Math.floor(cols / 6)))
+  const withSprites = !isTerminal && Svg !== undefined
 
   // Every hero is one gap and two one-line rows, so the section's height is known before drawing.
   const rows = 1 + heroes.length * 3 + (extra > 0 ? 1 : 0)
   const tree = (
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between">
-        <Text bold color="claude">
+        <Text weight="bold" color="claude">
           🎮 ЭКИПАЖ
         </Text>
-        <Text>
-          <Text color="claude">⚔ {inPlay}</Text>
-          {done > 0 ? <Text color="success"> 🏆 {done}</Text> : ''}
-        </Text>
+        <Box flexDirection="row" gap={1} flexShrink={0}>
+          {inPlay > 0 ? <Text color="claude">▶ {inPlay} в деле</Text> : <Text dimColor>💤 привал</Text>}
+          {done > 0 && <Text color="success">🏆 {done}</Text>}
+        </Box>
       </Box>
       {heroes.map(hero => {
         const isOn = isActive(hero.status)
-        const icon = hero.status === 'running' ? (SPIN[c.frame % SPIN.length] ?? '⠋') : STATUS_ICON[hero.status]
+        const isMain = hero.id === 'main'
         const elapsed = isOn && hero.startTime > 0 && c.now > 0 ? dur(c.now - hero.startTime) : ''
         const stats = [hero.actions > 0 ? `⚡${hero.actions}` : '', elapsed].filter(Boolean).join(' ')
         const doing = isOn || hero.status === 'idle' ? hero.doing : STATUS_WORD[hero.status]
+        const color = STATUS_COLOR[hero.status]
+        const hp =
+          hero.ctxPercent === undefined ? null : (
+            <Meter percent={100 - hero.ctxPercent} width={hpW} color={levelColor(hero.ctxPercent)} />
+          )
+
+        if (withSprites && Svg) {
+          return (
+            <Box flexDirection="row" gap={1} marginTop={1}>
+              <Box flexShrink={0} width={4} height={2} justifyContent="center" alignItems="center">
+                <Svg
+                  source={spriteSvg(hero.type, hero.status, isMain)}
+                  alt={`${hero.name}: ${STATUS_WORD[hero.status]}`}
+                  width={36}
+                  height={36}
+                  isInteractive
+                />
+              </Box>
+              <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+                <Box flexDirection="row" justifyContent="space-between" gap={1}>
+                  <Box flexShrink={1}>
+                    <Text weight={isOn || isMain ? 'bold' : 'regular'} dimColor={!isOn && !isMain} wrap="truncate-end">
+                      {hero.name}
+                    </Text>
+                  </Box>
+                  <Box flexDirection="row" gap={1} flexShrink={0} alignItems="center">
+                    {hp}
+                    {stats ? (
+                      <Text dimColor tabular size="footnote">
+                        {stats}
+                      </Text>
+                    ) : null}
+                  </Box>
+                </Box>
+                <Box flexDirection="row" gap={1}>
+                  <Box flexShrink={0}>
+                    <Text color={color} size="footnote">
+                      ● {STATUS_WORD[hero.status]}
+                    </Text>
+                  </Box>
+                  <Box flexShrink={1}>
+                    <Text dimColor={!isOn} size="footnote" wrap="truncate-end">
+                      {short(doing, cols)}
+                    </Text>
+                  </Box>
+                </Box>
+              </Box>
+            </Box>
+          )
+        }
+
+        const icon = hero.status === 'running' ? (SPIN[c.frame % SPIN.length] ?? '⠋') : STATUS_ICON[hero.status]
         return (
           <Box flexDirection="column" marginTop={1}>
             <Box flexDirection="row" justifyContent="space-between">
               <Box flexShrink={1}>
-                <Text bold={isOn} dimColor={!isOn && hero.id !== 'main'} wrap="truncate-end">
-                  {sprite(hero.type)} {hero.name}
+                <Text bold={isOn} dimColor={!isOn && !isMain} wrap="truncate-end">
+                  {emojiOf(hero.type)} {hero.name}
                 </Text>
               </Box>
               <Box flexShrink={0}>
                 <Text dimColor>
-                  {stats} <Text color="claude">{icon}</Text>
+                  {stats} <Text color={color}>{icon}</Text>
                 </Text>
               </Box>
             </Box>

@@ -3,6 +3,7 @@ import type { EngineInterface, Register, RenderInput, SessionUsage, SessionMeasu
 
 import type { SkillUse, Stats, Totals } from '../types'
 import { crewPrompt, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
+import { dur, kit, levelColor, money, short, tok } from './ui'
 
 const PANE = 'cost-stats'
 const TITLE = 'Расходы'
@@ -42,26 +43,6 @@ const stats = atom({ plugin: 'cost-stats', key: 'stats' } as const, initial, {
 })
 
 // ---------- formatting ----------
-
-const money = (usd: number) =>
-  usd >= 100 ? `$${usd.toFixed(0)}` : usd >= 1 ? `$${usd.toFixed(2)}` : `$${usd.toFixed(3)}`
-
-const tok = (n: number) =>
-  n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`
-
-const dur = (ms: number) => {
-  const m = Math.floor(ms / 60_000)
-  if (m < 1) return `${Math.max(0, Math.floor(ms / 1000))}с`
-  const h = Math.floor(m / 60)
-  return h > 0 ? `${h}ч ${m % 60}м` : `${m}м`
-}
-
-const short = (text: string, n: number) => (text.length > n ? text.slice(0, Math.max(1, n - 1)) + '…' : text)
-
-const bar = (percent: number, width: number) => {
-  const full = Math.round((Math.min(100, Math.max(0, percent)) / 100) * width)
-  return '█'.repeat(full) + '░'.repeat(Math.max(0, width - full))
-}
 
 const dayOf = (ms: number) => {
   const d = new Date(ms)
@@ -354,22 +335,12 @@ export const register: Register = on => {
 type Layout = 'scroll' | 'float' | 'flow'
 
 async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
-  const { Box, Text } = $.ui.resolve(e)
+  const { Box, Text, Card, Hero, Meter, Row, isTerminal } = kit($, e)
   const s = await read($, stats)
   const cols = Math.max(20, (e.props as { bodyColumns?: number }).bodyColumns ?? e.viewport?.columns ?? 32)
-  const barW = Math.max(6, Math.min(20, cols - 14))
-
-  const Head = ({ children }: { children: string }) => (
-    <Text bold color="claude">
-      {children}
-    </Text>
-  )
-  const Row = ({ k, v }: { k: string; v: string }) => (
-    <Box flexDirection="row" justifyContent="space-between">
-      <Text dimColor>{k}</Text>
-      <Text>{v}</Text>
-    </Box>
-  )
+  // Inside a card: its frame and padding take four columns.
+  const inner = cols - 4
+  const barW = Math.max(6, Math.min(24, inner - (isTerminal ? 6 : 0)))
 
   const scroll = (e.props as { scroll?: { offset?: number; bodyRows?: number } }).scroll
   const bodyRows = scroll?.bodyRows ?? 0
@@ -381,104 +352,107 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
   const elapsed = s.startedAt > 0 && s.now > 0 ? s.now - s.startedAt : 0
+  const ctxColor = s.ctxPercent === undefined ? 'inactive' : levelColor(s.ctxPercent)
+  const Pair = ({ a, b }: { a: [string, string]; b: [string, string] }) => (
+    <Box flexDirection="row">
+      <Box width="50%" paddingRight={1}>
+        <Row k={a[0]} v={a[1]} />
+      </Box>
+      <Box width="50%" paddingLeft={1}>
+        <Row k={b[0]} v={b[1]} />
+      </Box>
+    </Box>
+  )
 
   const statsTree = (
     <Box flexDirection="column" gap={1}>
-      <Box flexDirection="column">
-        <Head>РАСХОДЫ</Head>
-        <Box flexDirection="row" justifyContent="space-between">
-          <Text dimColor>Сессия</Text>
-          <Text bold color="success">
-            {money(s.costUsd)}
-          </Text>
-        </Box>
+      <Card icon="💰" title="Расходы" accent="claude">
+        <Hero value={money(s.costUsd)} label="за сессию" color="success" />
         {s.lastTurnUsd !== undefined && <Row k="Последний запрос" v={money(s.lastTurnUsd)} />}
         {s.turns > 0 && <Row k="В среднем за ход" v={money(s.costUsd / s.turns)} />}
         <Row k="Сегодня" v={money(s.today.usd)} />
         <Row k="За всё время" v={money(s.all.usd)} />
-      </Box>
+      </Card>
 
-      <Box flexDirection="column">
-        <Head>КОНТЕКСТ</Head>
+      <Card icon="🧠" title="Контекст" accent={ctxColor}>
         {s.ctxPercent === undefined ? (
           <Text dimColor>Нет данных до первого ответа</Text>
         ) : (
           <>
-            <Text>
-              {bar(s.ctxPercent, barW)} {s.ctxPercent}%
-            </Text>
-            <Row k="Заполнено" v={`${tok(s.ctxTokens ?? 0)} / ${tok(s.ctxWindow)}`} />
+            <Hero value={`${s.ctxPercent}%`} label={`${tok(s.ctxTokens ?? 0)} / ${tok(s.ctxWindow)}`} color={ctxColor} />
+            <Meter percent={s.ctxPercent} width={barW} />
           </>
         )}
         {s.cacheWarm !== undefined && (
-          <Row k="Кэш промпта" v={s.cacheWarm ? `тёплый (${s.cacheTtl ?? ''})` : 'остыл'} />
+          <Row
+            k="Кэш промпта"
+            v={s.cacheWarm ? `🔥 тёплый${s.cacheTtl ? ` (${s.cacheTtl})` : ''}` : '🧊 остыл'}
+            color={s.cacheWarm ? 'warning' : 'inactive'}
+          />
         )}
-      </Box>
+      </Card>
 
-      <Box flexDirection="column">
-        <Head>ТОКЕНЫ</Head>
-        <Row k="Вход" v={tok(s.tokens.input)} />
-        <Row k="Выход" v={tok(s.tokens.output)} />
-        <Row k="Кэш: чтение" v={tok(s.tokens.cacheRead)} />
-        <Row k="Кэш: запись" v={tok(s.tokens.cacheWrite)} />
-      </Box>
+      {s.rateLimits.length > 0 && (
+        <Card icon="⏳" title="Лимиты" accent="warning">
+          {s.rateLimits.map(r => (
+            <Box flexDirection="column">
+              <Row
+                k={limitName(r.kind)}
+                v={`${r.percentUsed}%${r.resetsAt ? ` · сброс ${hhmm(r.resetsAt)}` : ''}`}
+                color={levelColor(r.percentUsed)}
+              />
+              <Meter percent={r.percentUsed} width={barW} />
+            </Box>
+          ))}
+        </Card>
+      )}
 
-      <Box flexDirection="column">
-        <Head>АКТИВНОСТЬ</Head>
-        <Row k="Длительность" v={dur(elapsed)} />
+      <Card icon="🔤" title="Токены" accent="suggestion">
+        <Pair a={['Вход', tok(s.tokens.input)]} b={['Выход', tok(s.tokens.output)]} />
+        <Pair a={['Кэш чт.', tok(s.tokens.cacheRead)]} b={['Кэш зап.', tok(s.tokens.cacheWrite)]} />
+      </Card>
+
+      <Card icon="⚡" title="Активность" accent="autoAccept">
+        <Hero value={dur(elapsed)} label="длится сессия" />
         <Row k="Claude работал" v={dur(s.turnMs)} />
         <Row k="Сообщений / ходов" v={`${s.prompts} / ${s.turns}`} />
         <Row k="Вызовов инструментов" v={`${s.toolCalls}`} />
         {topTools.map(([name, n]) => (
-          <Row k={`  ${short(name.replace(/^mcp__.+?__/, ''), cols - 8)}`} v={`${n}`} />
+          <Row k={`  › ${short(name.replace(/^mcp__.+?__/, ''), inner - 10)}`} v={`${n}`} />
         ))}
-      </Box>
+      </Card>
 
-      <Box flexDirection="column">
-        <Head>СКИЛЛЫ</Head>
+      <Card icon="📜" title="Скиллы" accent="merged">
         {skills.length === 0 ? (
           <Text dimColor>В этой сессии не вызывались</Text>
         ) : (
           <Box flexDirection="column">
-            <Text dimColor>сессия / всего</Text>
+            <Text dimColor size="caption">
+              сессия / всего
+            </Text>
             {skills.slice(0, 10).map(([name, use]) => (
-              <Row k={`  ${short(name, cols - 10)}`} v={`${use.n} / ${use.total}`} />
+              <Row k={`  › ${short(name, inner - 12)}`} v={`${use.n} / ${use.total}`} />
             ))}
             {skills.length > 10 ? <Text dimColor>+{skills.length - 10} ещё</Text> : null}
           </Box>
         )}
-      </Box>
+      </Card>
 
-      {s.rateLimits.length > 0 && (
-        <Box flexDirection="column">
-          <Head>ЛИМИТЫ</Head>
-          {s.rateLimits.map(r => (
-            <Box flexDirection="column">
-              <Row k={limitName(r.kind)} v={`${r.percentUsed}%${r.resetsAt ? ` · до ${hhmm(r.resetsAt)}` : ''}`} />
-              <Text color={r.percentUsed >= 80 ? 'error' : r.percentUsed >= 50 ? 'warning' : 'success'}>
-                {bar(r.percentUsed, barW)}
-              </Text>
-            </Box>
-          ))}
-        </Box>
-      )}
-
-      <Box flexDirection="column">
-        <Head>ВСЕГО</Head>
+      <Card icon="🏛" title="За всё время" accent="permission">
         <Row k="Сессий сегодня / всего" v={`${s.today.sessions} / ${s.all.sessions}`} />
         <Row k="Ходов всего" v={`${s.all.turns}`} />
         <Row k="Инструментов всего" v={`${s.all.toolCalls}`} />
         <Row k="Выход токенов всего" v={tok(s.all.outputTokens)} />
-      </Box>
+      </Card>
 
-      <Text dimColor>
+      <Text dimColor size="caption">
         Оценка по прайсу, не счёт.{s.hasUnknownPrice ? ' Есть модель без цены.' : ''}
       </Text>
     </Box>
   )
   const crewRows = crew.rows + 2 // and the frame
   const crewBox = (
-    <Box flexShrink={0} borderStyle="round" borderColor="claude" paddingX={1} flexDirection="column">
+    <Box flexShrink={0} borderStyle="double" borderColor="claude" paddingX={1} flexDirection="column">
       {crew.tree}
     </Box>
   )
@@ -497,7 +471,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           width={columns}
           height={crewRows}
           backgroundColor="background"
-          borderStyle="round"
+          borderStyle="double"
           borderColor="claude"
           paddingX={1}
           flexDirection="column"

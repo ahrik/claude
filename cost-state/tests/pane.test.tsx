@@ -349,7 +349,7 @@ test('a session started from this one joins the guild as an envoy, comes back an
     call.tool !== START
       ? undefined
       : call.proposal_id
-        ? 'Started session "Облик по рангу" (session_id: local_e1). It runs on its own; you get a note here when its turn ends.'
+        ? 'Started session "Облик по рангу" (session_id: local_e1, name: rank-look). It runs on its own; you get a note here when its turn ends.'
         : 'The user chose "New session" (task_id: task_1). Write its brief now: call start_session once more with proposal_id.',
   )
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })

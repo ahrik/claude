@@ -122,7 +122,8 @@ const KEEP_FINISHED_MS = 90_000
 type Envoy = { id: string; name: string; status: HeroStatus; startTime: number; endedAt?: number }
 const envoys = new Map<string, Envoy>()
 
-const STARTED = /Started session "(.*?)" \(session_id: (local_[\w-]+)\)/
+// The answer reads `(session_id: local_…)`, or `(session_id: local_…, name: …)` for a named one.
+const STARTED = /Started session "(.*?)" \(session_id: (local_[\w-]+)/
 const BACK = /The session "(.*?)" you started \((local_[\w-]+)\) finished a turn/g
 
 /** Every string a value holds, joined: a tool's answer or a row's blocks, whatever their shape. */

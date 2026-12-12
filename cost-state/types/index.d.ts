@@ -108,8 +108,22 @@ export type Alerts = {
 /** What the person turned on or off: the sound (off at first), the mascot and the notifications (on). */
 export type FxPrefs = { isSoundOn: boolean; isMascotOn: boolean; isNotifyOn: boolean }
 
+/** A newer published version and an update to it, run from the pane's button. */
+export type UpdateState = {
+  /** `idle` until the button is pressed; `running` while `claude plugin update` runs; then `done` or `failed`. */
+  state: 'idle' | 'running' | 'done' | 'failed'
+  /** The version this session runs, from the plugin's own manifest. */
+  local?: string
+  /** The version published on the repository's main branch, last looked up. */
+  remote?: string
+  /** `done`: the version now installed, used once the session restarts. */
+  installed?: string
+  /** `failed`: one line of why. */
+  error?: string
+}
+
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState> }
   }
 }

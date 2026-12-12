@@ -11,6 +11,7 @@ import { moodOf, MASCOT_H, MASCOT_W } from './mascot-art'
 import { asLang, DEFAULT_LANG, DICTS, isLang, LANG_KEY, LANGS } from './i18n'
 import type { Dict } from './i18n'
 import { dur, kit, levelColor, money, short, tok } from './ui'
+import { isNewer, PLUGIN_ID, readUpdate, runUpdate, startUpdateChecks } from './update'
 
 const PANE = 'cost-stats'
 
@@ -326,6 +327,8 @@ export const register: Register = on => {
     await loadTotals($)
     await measure($, u)
     await crewStart($)
+    // A newer published version shows a button in the pane; the look never holds up the start.
+    startUpdateChecks($)
 
     ticker?.cancel()
     ticker = $.clock.every(15_000, () => {
@@ -556,18 +559,71 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     </Box>
   )
 
-  // The language control: the one spoken now stands out, the others are a press away.
-  const langs = (
-    <Box flexDirection="row" justifyContent="flex-end" gap={1}>
-      {LANGS.map(l => (
-        <Button key={`lang-${l}`} label={DICTS[l].name} plain onPress={() => setLang($, l)}>
-          <Text color={l === spoken ? 'claude' : undefined} weight={l === spoken ? 'bold' : 'regular'} dimColor={l !== spoken}>
-            {l.toUpperCase()}
+  const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all))
+
+  // The update button, left of the languages: only while a newer version is published.
+  const upd = await readUpdate($).catch(() => undefined)
+  const updateBox =
+    !upd || !isNewer(upd.remote, upd.local) ? null : (
+      <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+        {upd.state === 'idle' ? (
+          <Button key="update" label={fill(d.update.button, { v: upd.remote ?? '' })} plain onPress={() => runUpdate($)}>
+            <Text color="claude" weight="bold" wrap="truncate-end">
+              {fill(d.update.button, { v: upd.remote ?? '' })}
+            </Text>
+          </Button>
+        ) : upd.state === 'running' ? (
+          <Text dimColor wrap="truncate-end">
+            {d.update.running}
           </Text>
-        </Button>
-      ))}
-    </Box>
-  )
+        ) : upd.state === 'done' ? (
+          <>
+            <Text color="success" weight="bold" wrap="truncate-end">
+              {fill(d.update.done, { v: upd.installed ?? upd.remote ?? '' })}
+            </Text>
+            <Text dimColor size="footnote" wrap="truncate-end">
+              {d.update.restart}
+            </Text>
+          </>
+        ) : (
+          <>
+            <Button key="update" label={d.update.retry} plain onPress={() => runUpdate($)}>
+              <Text color="error" weight="bold" wrap="truncate-end">
+                {d.update.failed}
+              </Text>
+            </Button>
+            <Text dimColor size="footnote" wrap="truncate-end">
+              {upd.error ?? ''}
+            </Text>
+            <Text dimColor size="footnote" wrap="truncate-end">
+              {fill(d.update.byHand, { cmd: `claude plugin update ${PLUGIN_ID}` })}
+            </Text>
+          </>
+        )}
+      </Box>
+    )
+
+  // The language control: the one spoken now stands out, the others are a press away.
+  const langButtons = LANGS.map(l => (
+    <Button key={`lang-${l}`} label={DICTS[l].name} plain onPress={() => setLang($, l)}>
+      <Text color={l === spoken ? 'claude' : undefined} weight={l === spoken ? 'bold' : 'regular'} dimColor={l !== spoken}>
+        {l.toUpperCase()}
+      </Text>
+    </Button>
+  ))
+  const langs =
+    updateBox === null ? (
+      <Box flexDirection="row" justifyContent="flex-end" gap={1}>
+        {langButtons}
+      </Box>
+    ) : (
+      <Box flexDirection="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
+        {updateBox}
+        <Box flexDirection="row" flexShrink={0} gap={1}>
+          {langButtons}
+        </Box>
+      </Box>
+    )
 
   // The alarm banner: the context at warn and up, else the worst rate limit there.
   const worstLimit = s.rateLimits
@@ -576,7 +632,6 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const ctxAlarm = s.ctxPercent !== undefined && levelRank(a.ctx) >= 2
   const limitAlarm = worstLimit && levelRank(worstLimit.level) >= 2 ? worstLimit : undefined
   const bannerLevel: Level | undefined = ctxAlarm ? a.ctx : limitAlarm?.level
-  const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all))
   const banner =
     bannerLevel === undefined ? null : (
       <Box

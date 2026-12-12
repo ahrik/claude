@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
 import type { SkillUse, Stats, Totals } from '../types'
-import { crewPrompt, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
+import { crewAnswered, crewPrompt, crewRow, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
 import { dur, kit, levelColor, money, short, tok } from './ui'
 
 const PANE = 'cost-stats'
@@ -285,7 +285,16 @@ export const register: Register = on => {
     const t = crewTool($, e as unknown as Record<string, unknown> & { agentId?: string })
     const ran = await next(e)
     crewToolDone($, t)
+    if (!ran.deny) crewAnswered($, e as unknown as Record<string, unknown>, ran.result)
     return ran
+  }).catch(($, e, next) => next(e))
+
+  // The desktop app's note that a session started from this one ended a turn. Only rows the
+  // model did not write or read back from a tool: a quote of that note must bring no one back.
+  on('session.append', async ($, e, next) => {
+    const isQuote = e.door === 'response' || e.door === 'tool-result' || e.door === 'tool-message'
+    if (!e.agentId && !isQuote) crewRow($, e.message.content)
+    return next(e)
   }).catch(($, e, next) => next(e))
 
   on('agent.spawn', async ($, e, next) => {

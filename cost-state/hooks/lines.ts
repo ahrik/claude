@@ -1,5 +1,5 @@
 import type { HeroStatus } from '../types'
-import { hashOf, kindOf } from './sprites'
+import { ENVOY, hashOf, kindOf } from './sprites'
 
 /**
  * What the guild says: Claude's lines to the person, the heroes' status lines, the person's
@@ -124,6 +124,10 @@ const ON_STATUS: Record<Exclude<HeroStatus, 'running' | 'completed'>, readonly s
   killed: ['отозван из похода', 'отправлен домой'],
 }
 
+/** A session of its own: the guild hears of it only when it leaves and when it is back. */
+const ENVOY_AWAY = ['в дальнем походе', 'везёт донесение', 'трудится в своей сессии'] as const
+const ENVOY_BACK = ['вернулся с донесением', 'ждёт у ворот с вестями'] as const
+
 const BUSY_ANY = ['в походе', 'выполняет квест'] as const
 const DONE_ANY = ['вернулся с добычей', 'квест выполнен'] as const
 const IDLE_LOW_MANA = 'выдохся, мана на нуле'
@@ -138,6 +142,7 @@ export function heroLine(h: Hero) {
   const isAtWork = h.status === 'running' || h.status === 'pending' || h.status === 'waiting'
   if (isAtWork && h.doing) return h.doing
   const seed = `${h.id}:${h.status}`
+  if (h.type === ENVOY) return h.status === 'running' ? pick(ENVOY_AWAY, seed) : pick(ENVOY_BACK, seed)
   const kind = kindOf(h.type)
   switch (h.status) {
     case 'running':

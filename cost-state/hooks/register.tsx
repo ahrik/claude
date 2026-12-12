@@ -408,10 +408,10 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const ctxColor = s.ctxPercent === undefined ? 'inactive' : levelColor(s.ctxPercent)
   const Pair = ({ a, b }: { a: [string, string]; b: [string, string] }) => (
     <Box flexDirection="row">
-      <Box width="50%" paddingRight={1}>
+      <Box width="50%" flexDirection="column" paddingRight={1}>
         <Row k={a[0]} v={a[1]} />
       </Box>
-      <Box width="50%" paddingLeft={1}>
+      <Box width="50%" flexDirection="column" paddingLeft={1}>
         <Row k={b[0]} v={b[1]} />
       </Box>
     </Box>

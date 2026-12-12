@@ -474,7 +474,10 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           left={0}
           width={columns}
           height={crewRows}
-          backgroundColor="background"
+          // An opaque fill, so the stats scrolled under it don't show through. The theme has no key for
+          // the window's own ground ("background" is a teal accent, which the desktop doesn't paint);
+          // inverseText is the nearest: black in a dark theme, white in a light one.
+          backgroundColor="inverseText"
           borderStyle="double"
           borderColor="claude"
           paddingX={1}

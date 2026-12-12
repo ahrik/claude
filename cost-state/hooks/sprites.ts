@@ -3,7 +3,8 @@ import type { HeroStatus } from '../types'
 /**
  * Pixel heroes for the crew: 16×16 sprites built from one body and a head of each kind's own,
  * drawn as SVG with a pose for the hero's status (SMIL, so it moves with no redraw).
- * The terminal has no Svg: it shows the emoji in `EMOJI` instead.
+ * A hero's rank adds to its look, one piece a step: a belt, pauldrons, a cape, an aura, and
+ * gold for a legend. The terminal has no Svg: it shows the emoji in `EMOJI` instead.
  */
 
 type Art = {
@@ -12,6 +13,8 @@ type Art = {
   /** Rows drawn over the rest, by row: '.' leaves what is under it. */
   over?: Record<number, string>
   palette: Record<string, string>
+  /** The cape's colors, light and dark, where the usual crimson would melt into the hero. */
+  cape?: [string, string]
 }
 
 const BODY = [
@@ -111,13 +114,14 @@ const ART: Record<string, Art> = {
   },
   monk: {
     top: ['................', '................', '......SSSS......', '....SSSSSSSS....', '....HHHHHHHH....'],
-    over: { 11: '..SCCCCCCCCCCSB.', 12: '..............B.', 13: '..............B.' },
+    over: { 11: '..............B.', 12: '..............B.', 13: '..............B.' },
     palette: { H: '#d94a4a', S: SKIN, K: BOOT, C: '#e08a2e', c: '#b06a1e', B: '#8b5a2b' },
   },
   dragon: {
     top: ['................', '....A......A....', '....AA....AA....', '.....SSSSSS.....', '....SSSSSSSS....'],
-    over: { 6: '.....SESSES.....', 12: '...CCcCCCCcCCSS.', 13: '...CCCCCCCCCC.SS' },
+    over: { 6: '.....SESSES.....', 12: '.............SS.', 13: '..............SS' },
     palette: { A: '#f1e3b5', S: '#d9534f', E: '#ffd84a', K: '#5a1f1d', C: '#b33c38', c: '#7f2826' },
+    cape: ['#e0a03a', '#a8742a'],
   },
 }
 
@@ -158,17 +162,69 @@ export const kindOf = (type: string) => KIND[type] ?? SPARE[hashOf(type) % SPARE
 
 export const emojiOf = (type: string) => EMOJI[kindOf(type)] ?? '🤖'
 
-/** The 16 rows of a sprite, its head over the shared body and its extras over both. */
-export const pixels = (kind: string) => {
-  const art = ART[kind] ?? ART.robot!
-  const rows = [...art.top, ...BODY].map(r => r.padEnd(16, '.').slice(0, 16).split(''))
-  for (const [at, line] of Object.entries(art.over ?? {})) {
+// ---------- what a rank adds: each step keeps the ones below it ----------
+// Their letters are ones no hero's palette uses.
+
+/** Оруженосец: a leather belt with a gold buckle, between the hands. */
+const BELT = { 11: '...bbbbGGbbbb...' }
+
+/** Рыцарь: steel pauldrons, a pixel wider than the shoulders. */
+const PAULDRONS = { 9: '...PPP....PPP...', 10: '..pPp......pPp..' }
+
+/** Ветеран: a cape behind the hero, seen only where nothing else is. */
+const CAPE = {
+  11: '.RRRRRRRRRRRRRR.',
+  12: '.RRRRRRRRRRRRRR.',
+  13: '.RRRRRRRRRRRRRR.',
+  14: '.rrrrrrrrrrrrrr.',
+}
+
+const RANK_COLORS: Record<string, string> = {
+  b: '#4a2f1b',
+  G: '#ffd84a',
+  P: '#e6edf3',
+  p: '#56606b',
+  R: '#b3262d',
+  r: '#7a1a1f',
+}
+
+/** Легенда: the steel turns to gold. */
+const GILDED: Record<string, string> = { P: '#ffe27a', p: '#d4a017' }
+
+/** Мастер: the aura behind the hero; a legend's burns gold, and so does its outline. */
+const AURA = '#7aa2f7'
+const AURA_GOLD = '#ffd84a'
+const GLOW = '#ffc83d'
+
+const rankPalette = (art: Art, tier: number) => ({
+  ...art.palette,
+  ...RANK_COLORS,
+  ...(art.cape ? { R: art.cape[0], r: art.cape[1] } : {}),
+  ...(tier >= 5 ? GILDED : {}),
+})
+
+/** Lays a layer over the rows; one laid `under` fills only what is still empty. */
+const paint = (rows: string[][], layer: Record<number, string>, isUnder = false) => {
+  for (const [at, line] of Object.entries(layer)) {
     const row = rows[Number(at)]
     if (!row) continue
     line.split('').forEach((ch, x) => {
-      if (ch !== '.' && x < 16) row[x] = ch
+      if (ch !== '.' && x < 16 && (!isUnder || row[x] === '.')) row[x] = ch
     })
   }
+}
+
+/**
+ * The 16 rows of a sprite: its head over the shared body, its rank's armor over both, its own
+ * extras (staff, beard, weapon) over that, and a veteran's cape behind it all.
+ */
+export const pixels = (kind: string, tier = 0) => {
+  const art = ART[kind] ?? ART.robot!
+  const rows = [...art.top, ...BODY].map(r => r.padEnd(16, '.').slice(0, 16).split(''))
+  if (tier >= 1) paint(rows, BELT)
+  if (tier >= 2) paint(rows, PAULDRONS)
+  paint(rows, art.over ?? {})
+  if (tier >= 3) paint(rows, CAPE, true)
   return rows.map(r => r.join(''))
 }
 
@@ -211,15 +267,46 @@ const X = ['#.#', '.#.', '#.#']
 const blink = (dur: string, begin = '0s') =>
   `<animate attributeName="opacity" values="1;0.15;1" dur="${dur}" begin="${begin}" repeatCount="indefinite"/>`
 
+/** The cells the status marks and sparks use: an aura or a glow keeps out of them. */
+const isMarkCell = (x: number, y: number) => (x >= 14 && y <= 4) || (x === 0 && y === 4) || (x === 17 && y === 7)
+
+/** An 18×18 sheet with '#' where `at` holds, the marks' cells left clear. */
+const sheet = (at: (x: number, y: number) => boolean) =>
+  Array.from({ length: 18 }, (_, y) =>
+    Array.from({ length: 18 }, (_, x) => (at(x, y) && !isMarkCell(x, y) ? '#' : '.')).join(''),
+  )
+
+/** A soft disk of light behind the hero, breathing; small enough to stay clear of the marks' corner. */
+const aura = (color: string, isGrey: boolean) =>
+  `<g opacity="0.45"><animate attributeName="opacity" values="0.45;0.2;0.45" dur="2.4s" repeatCount="indefinite"/>` +
+  `${rects(sheet((x, y) => (x + 0.5 - 9) ** 2 + (y + 0.5 - 10.5) ** 2 <= 60), { '#': color }, 0, 0, isGrey)}</g>`
+
+/** A one-pixel line of light around the sprite's outline, pulsing. */
+const glow = (sprite: string[], color: string, isGrey: boolean) => {
+  const isFilled = (x: number, y: number) => (sprite[y - 2]?.[x - 1] ?? '.') !== '.'
+  const ring = sheet(
+    (x, y) => !isFilled(x, y) && (isFilled(x - 1, y) || isFilled(x + 1, y) || isFilled(x, y - 1) || isFilled(x, y + 1)),
+  )
+  return (
+    `<g><animate attributeName="opacity" values="1;0.35;1" dur="1.6s" repeatCount="indefinite"/>` +
+    `${rects(ring, { '#': color }, 0, 0, isGrey)}</g>`
+  )
+}
+
 /**
  * The hero as an SVG document, 18×18 units: the sprite at (1, 2), room above it for a mark.
  * Running bounces with sparks; idle breathes and sleeps; waiting pulses; done holds a star.
+ * `tier` is the hero's rank, 0 for a recruit up to 5 for a legend: each step adds to the look.
  */
-export function spriteSvg(type: string, status: HeroStatus, isMain: boolean) {
+export function spriteSvg(type: string, status: HeroStatus, isMain: boolean, tier = 0) {
   const kind = kindOf(type)
   const art = ART[kind] ?? ART.robot!
   const isDown = status === 'failed' || status === 'killed'
-  const body = rects(pixels(kind), art.palette, 1, 2, isDown)
+  const sprite = pixels(kind, tier)
+  // A master's aura and a legend's glow sit behind the sprite, in its group: they move with it.
+  const light =
+    (tier >= 4 ? aura(tier >= 5 ? AURA_GOLD : AURA, isDown) : '') + (tier >= 5 ? glow(sprite, GLOW, isDown) : '')
+  const body = light + rects(sprite, rankPalette(art, tier), 1, 2, isDown)
 
   let move = ''
   let extra = ''

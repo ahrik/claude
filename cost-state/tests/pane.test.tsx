@@ -1,7 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { DONE, WAIT, WAIT_LOW_MANA } from '../hooks/lines'
+import { DONE, rankIndex, rankMark, WAIT, WAIT_LOW_MANA } from '../hooks/lines'
+import { kindOf, spriteSvg } from '../hooks/sprites'
 
 const PANE = {
   plugin: 'cost-stats',
@@ -271,17 +272,55 @@ test('Claude names the person by the spend, and a higher title is announced once
   await ui.unmount()
 })
 
-test("a hero's rank grows with its actions", async ($, on) => {
+test("a hero's rank grows with its actions, and its sprite with it", async ($, on) => {
   guild(on, () => ({ usd: 0, percent: 10 }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const term = await $.ui.mount({ ...WIDE, surface: 'terminal' })
   expect((await term.find({ type: 'Text', text: /новобранец/ }))?.text).toBe('· новобранец')
   await term.unmount()
 
+  /** Claude's sprite as the desktop pane draws it now. */
+  const look = async () => {
+    const ui = await $.ui.mount(WIDE)
+    const source = (await ui.findAll({ type: 'Svg' }))[0]?.props.source
+    await ui.unmount()
+    return source
+  }
+  const recruit = await look()
+  expect(recruit).toContain('<rect')
+
   for (let i = 0; i < 12; i++) await $.tool.call({ tool: 'Bash', command: 'ls' })
   const desk = await $.ui.mount(WIDE)
   expect((await desk.find({ type: 'Text', text: /оруженосец/ }))?.text).toBe('· оруженосец')
   await desk.unmount()
+  // A new rank dresses the hero anew; another action within the same rank changes nothing.
+  const squire = await look()
+  expect(squire).not.toBe(recruit)
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  expect(await look()).toBe(squire)
+})
+
+test('each rank gives every hero a look of its own, and one rank always the same look', async () => {
+  // The six types the guild knows, then unknown ones until every spare sprite is worn too.
+  const types = ['main', 'Explore', 'Plan', 'general-purpose', 'claude', 'teammate']
+  for (let i = 0; new Set(types.map(kindOf)).size < 10 && i < 200; i++) {
+    const type = `helper-${i}`
+    if (!types.some(t => kindOf(t) === kindOf(type))) types.push(type)
+  }
+  expect(new Set(types.map(kindOf)).size).toBe(10)
+
+  const firstOfEach = [0, 10, 30, 75, 150, 300]
+  const lastOfEach = [9, 29, 74, 149, 299, 10_000]
+  for (const type of types) {
+    const isMain = type === 'main'
+    for (const status of ['idle', 'running', 'failed'] as const) {
+      const looks = firstOfEach.map(n => spriteSvg(type, status, isMain, rankIndex(n)))
+      expect(new Set(looks).size).toBe(firstOfEach.length)
+      lastOfEach.forEach((n, i) => expect(spriteSvg(type, status, isMain, rankIndex(n))).toBe(looks[i]))
+    }
+  }
+  // No sprite in the terminal: a master and a legend carry a mark there instead.
+  expect([0, 75, 150, 300].map(rankMark)).toEqual(['', '', '✦', '👑'])
 })
 
 test('with the context near full, Claude speaks of its mana', async ($, on) => {

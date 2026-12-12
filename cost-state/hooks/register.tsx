@@ -233,6 +233,16 @@ async function showStatus($: EngineInterface) {
 
 let ticker: { cancel: () => void } | undefined
 
+/** Columns the pane takes docked at the terminal's right, its rule included; 0 when it is not docked there. */
+let dockCols = 0
+
+/** Notes where the pane stands; a change draws the mascot again, clear of it. */
+function setDock($: EngineInterface, cols: number) {
+  if (cols === dockCols) return
+  dockCols = cols
+  $.ui.invalidate('ui.render')
+}
+
 // Skills used: this session's counts, and all sessions' in $.store.
 const skillsUsed = atom({ plugin: 'cost-stats', key: 'skills' } as const, {} as Record<string, SkillUse>, {
   shape: 'skills-1',
@@ -356,6 +366,7 @@ export const register: Register = on => {
   // Closing the pane with its own close mark counts as hiding it.
   on('ui.close', async ($, e, next) => {
     const ran = await next(e)
+    if (e.id === PANE) setDock($, 0)
     if (e.id === PANE && e.origin.kind === 'person') {
       await update($, isPaneWanted, () => false)
       await $.store.set('isPaneWanted', false)
@@ -466,7 +477,10 @@ export const register: Register = on => {
     const p = await readPrefs($)
     const room = e.props as { floatRows?: number; floatColumns?: number; isWorking?: boolean }
     const els = $.ui.resolve(e)
-    if (!p.isMascotOn || !('Client' in els) || (room.floatRows ?? 0) < MASCOT_H / 2 || (room.floatColumns ?? 0) < MASCOT_W + 2) return next(e)
+    // On the terminal a docked pane covers the right of what is above the prompt, wider than a
+    // float may reach: the mascot waits until the pane is hidden.
+    const isCovered = e.surface === 'terminal' && dockCols > 0
+    if (!p.isMascotOn || isCovered || !('Client' in els) || (room.floatRows ?? 0) < MASCOT_H / 2 || (room.floatColumns ?? 0) < MASCOT_W + 2) return next(e)
     const { Box, Client } = els
     const a = await readAlerts($)
     const now = await $.clock.now().catch(() => 0)
@@ -506,6 +520,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const d = DICTS[spoken]
   const u = d.unit
   const cols = Math.max(20, (e.props as { bodyColumns?: number }).bodyColumns ?? e.viewport?.columns ?? 32)
+  const placement = (e.props as { placement?: string }).placement
+  if (e.surface === 'terminal') setDock($, placement === 'dock' ? cols + 1 : 0)
   // Inside a card: its frame and padding take four columns.
   const inner = cols - 4
   const barW = Math.max(6, Math.min(24, inner - (isTerminal ? 6 : 0)))

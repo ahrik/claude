@@ -100,7 +100,7 @@ test('the context climbing to warn toasts once; critical raises a bar line and a
 
   fig.ctx = 94
   await $.session.measure(measure(w.usage()))
-  expect(w.toasts.some(t => t.place === 'bar' && t.key === 'ctx' && t.text.includes('94%'))).toBe(true)
+  expect(w.toasts.some(t => t.place === 'bar' && t.key === 'alarm' && t.text.includes('94%'))).toBe(true)
   expect(w.notes.map(n => n.key)).toEqual(['ctx'])
 
   // The pane wears it: a banner with a rune, the flask and the vial, and a button to compact.
@@ -120,7 +120,7 @@ test('the context climbing to warn toasts once; critical raises a bar line and a
   // A compaction: the bar line and the notification are taken back, the mana pours back.
   fig.ctx = 20
   await $.session.measure(measure(w.usage()))
-  expect(w.toasts.some(t => t.key === 'ctx' && t.isRemoval)).toBe(true)
+  expect(w.toasts.some(t => t.key === 'alarm' && t.isRemoval)).toBe(true)
   expect(w.cancels).toContain('ctx')
   const back = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const after = (await back.findAll({ type: 'Svg' })).map(s => String(s.props.source))
@@ -144,25 +144,40 @@ test('a rate limit at critical notifies now and books a note for when it resets'
   expect((await desk.find({ type: 'Text', text: /5 h limit: 91%/ }))?.text).toBe('5 h limit: 91%')
   expect((await desk.findAll({ type: 'Svg' })).map(s => String(s.props.source))).toContain(hourglassSvg(91))
   await desk.unmount()
+  // The bar keeps one line a plugin: the context and the limit share it.
+  fig.ctx = 95
+  await $.session.measure(measure(w.usage()))
+  const line = w.toasts.filter(t => t.place === 'bar').at(-1)
+  expect(line?.key).toBe('alarm')
+  expect(line?.text).toContain('95%')
+  expect(line?.text).toContain('91%')
 })
 
-test('sound plays once the person turns it on, and no more than once each 30 seconds', async ($, on) => {
+test('sound plays once the person turns it on, at most once each 30 seconds unless more urgent', async ($, on) => {
   const fig: Figures = { ctx: 30, usd: 0 }
   const w = world(on, fig)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const said = await spend($, 'sound on')
   expect(said.text).toBe('Sounds on.')
+  // The bell at warn, then the alarm at critical at once: the more urgent one is not held back.
   fig.ctx = 85
   await $.session.measure(measure(w.usage()))
   fig.ctx = 95
   await $.session.measure(measure(w.usage()))
-  expect(w.sounds).toEqual(['sounds/warn.wav'])
+  expect(w.sounds).toEqual(['sounds/warn.wav', 'sounds/critical.wav'])
+  // Within the 30 seconds the mana's return and the same alarm again are held back.
+  fig.ctx = 50
+  await $.session.measure(measure(w.usage()))
+  fig.ctx = 95
+  await $.session.measure(measure(w.usage()))
+  expect(w.sounds).toHaveLength(2)
+  // 30 seconds on, the mana's return sounds, and the more urgent alarm right after it.
   await w.clock.advance(31_000)
-  fig.ctx = 82
+  fig.ctx = 50
   await $.session.measure(measure(w.usage()))
   fig.ctx = 96
   await $.session.measure(measure(w.usage()))
-  expect(w.sounds).toEqual(['sounds/warn.wav', 'sounds/critical.wav'])
+  expect(w.sounds).toEqual(['sounds/warn.wav', 'sounds/critical.wav', 'sounds/restore.wav', 'sounds/critical.wav'])
   expect((await spend($, 'sound maybe')).text).toContain('Usage: /spend')
 })
 
@@ -208,6 +223,11 @@ test('the mascot floats by the prompt, takes the mana\'s mood, and leaves when a
   fig.ctx = 95
   await $.session.measure(measure(w.usage()))
   expect((await mascot())?.props?.mood).toBe('panic')
+  // On the terminal the docked pane covers where it would float: it waits for the pane to hide.
+  const dock = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await mascot({}, 'terminal')).toBeUndefined()
+  expect(await mascot()).toBeDefined()
+  await dock.unmount()
   // No room above the prompt, or no Client on the surface: no mascot.
   expect(await mascot({ floatRows: 3 })).toBeUndefined()
   expect(await mascot({}, 'vscode')).toBeUndefined()
@@ -277,7 +297,7 @@ test('/spend demo rehearses every alarm, then gives the real figures back', asyn
   const mid = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect((await mid.find({ type: 'Text', text: /Mana nearly gone: 95%/ }))?.text).toBe('Mana nearly gone: 95%')
   await mid.unmount()
-  expect(w.toasts.some(t => t.place === 'bar' && t.key === 'ctx')).toBe(true)
+  expect(w.toasts.some(t => t.place === 'bar' && t.key === 'alarm')).toBe(true)
   // A rehearsal books no note for a reset that is not real.
   expect(w.notes.some(n => n.key?.startsWith('back-'))).toBe(false)
   await w.clock.advance(30_000)
@@ -285,5 +305,5 @@ test('/spend demo rehearses every alarm, then gives the real figures back', asyn
   expect(await end.find({ type: 'Text', text: /Mana nearly gone|Mana runs low/ })).toBeUndefined()
   expect((await end.find({ type: 'Text', text: /^12%$/ }))?.text).toBe('12%')
   await end.unmount()
-  expect(w.toasts.some(t => t.key === 'ctx' && t.isRemoval)).toBe(true)
+  expect(w.toasts.some(t => t.key === 'alarm' && t.isRemoval)).toBe(true)
 })

@@ -237,10 +237,10 @@ const en: Dict = {
   idleLowMana: 'spent, mana at zero',
   fx: {
     toastCtx: '🧪 Mana at {n}%: time to think of /compact',
-    barCtx: '⚠ Mana at {n}%: Claude will soon compact the conversation · /compact',
+    barCtx: '⚠ Mana {n}% · /compact',
     notifyCtx: 'Context at {n}%: Claude will soon compact the conversation by itself',
     toastLimit: '⏳ {w} limit at {n}%',
-    barLimit: '⚠ {w} limit at {n}% · resets {at}',
+    barLimit: '⚠ {w} limit {n}% · resets {at}',
     notifyLimit: 'The {w} limit is at {n}%; it resets {at}',
     limitBack: 'The {w} limit has reset: back to the quest',
     bannerCtxWarn: 'Mana runs low: {n}%',
@@ -389,7 +389,7 @@ const ru: Dict = {
   idleLowMana: 'выдохся, мана на нуле',
   fx: {
     toastCtx: '🧪 Мана {n}%: пора подумать о /compact',
-    barCtx: '⚠ Мана {n}%: скоро Claude сам сожмёт разговор · /compact',
+    barCtx: '⚠ Мана {n}% · /compact',
     notifyCtx: 'Контекст {n}%: скоро Claude сам сожмёт разговор',
     toastLimit: '⏳ Лимит {w}: {n}%',
     barLimit: '⚠ Лимит {w}: {n}% · сброс в {at}',
@@ -542,7 +542,7 @@ const uz: Dict = {
   idleLowMana: 'holdan toydi, mana nolda',
   fx: {
     toastCtx: '🧪 Mana {n}%: /compact haqida oʻylash vaqti',
-    barCtx: '⚠ Mana {n}%: tez orada Claude suhbatni oʻzi siqadi · /compact',
+    barCtx: '⚠ Mana {n}% · /compact',
     notifyCtx: 'Kontekst {n}%: tez orada Claude suhbatni oʻzi siqadi',
     toastLimit: '⏳ {w} limiti: {n}%',
     barLimit: '⚠ {w} limiti: {n}% · {at} da tiklanadi',

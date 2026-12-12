@@ -441,8 +441,9 @@ Besides the levels, a few moments play once:
 - **The hourglass** stands beside each limit row; the sand that has fallen is the share used.
 - **The banner** names the worst alarm of the moment with a pulsing rune. Its **Compact** button compacts the
   conversation at once, as `/compact` does.
-- **The bar line** stays up while the level is critical and goes when the level falls. So does the notification, if
-  you have not read it yet.
+- **The bar line** stays up while a level is critical and goes when it falls; every critical alarm shares the one
+  line, as in `⚠ Mana 95% · /compact   ⚠ 5 h limit 93% · resets 18:00`. A notification you have not read yet goes
+  with it.
 - **The reset note** is a notification set for the moment a critical limit window resets, shown when you come back.
 
 In the terminal the pane draws no pictures: the banner is a line of text with ⚠, and the cache row shows 🔥, 🪵 or 🧊.
@@ -453,10 +454,12 @@ Toasts, the bar line and notifications work there too.
 - **The mascot** is a small pixel wizard that floats above the prompt, at its right, in the desktop app and the
   terminal. It dozes while nothing happens, casts while Claude works, sweats at warn, panics with a red ! at critical,
   and cheers at good news. It needs room above the prompt (7 rows by 16 columns) and holds still if you ask your
-  system for reduced motion or the window is in the background. `/spend mascot off` sends it away, `/spend mascot on`
+  system for reduced motion or the window is in the background. In the terminal it shows while the pane is hidden:
+  the docked pane covers the place it stands in. `/spend mascot off` sends it away, `/spend mascot on`
   calls it back. It is on by default.
 - **Sounds** are short 8-bit chimes: a bell at warn, an alarm at critical, and others for a level-up, a title, coins,
-  frost and the mana coming back. At most one sound plays every 30 seconds. They are **off** by default:
+  frost and the mana coming back. At most one sound plays every 30 seconds, unless a more urgent one follows (the
+  alarm at critical right after the bell at warn). They are **off** by default:
   `/spend sound on` turns them on.
 - **System notifications** come at critical only. `/spend notify off` stops them; the pane, the toasts and the bar
   line stay. They are on by default.

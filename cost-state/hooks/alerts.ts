@@ -87,13 +87,22 @@ export async function addFx($: EngineInterface, ev: { kind: FxKind; hero?: strin
 
 const SOUND_GAP_MS = 30_000
 let lastSoundAt = -Infinity
+let lastUrgency = 0
 
-/** A short cue, when the person turned sound on, and no more than one each 30 s. */
+/** How urgent a cue is: a more urgent one is not held back by a milder one just played. */
+const URGENCY: Record<string, number> = { critical: 2, warn: 1 }
+
+/**
+ * A short cue, when the person turned sound on: no more than one each 30 s, unless it is more
+ * urgent than the last (the alarm at critical right after the bell at warn).
+ */
 export async function cue($: EngineInterface, name: string) {
   if (!(await read($, prefs).catch(() => DEFAULT_PREFS)).isSoundOn) return
   const now = await $.clock.now()
-  if (now - lastSoundAt < SOUND_GAP_MS) return
+  const urgency = URGENCY[name] ?? 0
+  if (now - lastSoundAt < SOUND_GAP_MS && urgency <= lastUrgency) return
   lastSoundAt = now
+  lastUrgency = urgency
   void $.audio.play({ asset: `sounds/${name}.wav` }).catch(() => undefined)
 }
 
@@ -133,8 +142,11 @@ async function notify($: EngineInterface, text: string, key: string, extra: { at
   void $.ui.notify(text, { title: 'cost-stats', key, ...extra }).catch(() => undefined)
 }
 
-function unbar($: EngineInterface, key: string) {
-  $.ui.toast(undefined, { place: 'bar', key })
+/** The one line on the bar: the bar keeps one line a plugin, so every critical alarm shares it. */
+const BAR_KEY = 'alarm'
+
+/** A critical alarm over: its notification, if still unread, goes. */
+function unnotify($: EngineInterface, key: string) {
   void $.ui.cancelNotify(key).catch(() => undefined)
 }
 
@@ -150,6 +162,10 @@ export async function checkAlerts($: EngineInterface, s: Stats, before: Before, 
   let ctx = a.ctx
   const limits = { ...a.limits }
   let title = a.title
+  // What rose to warn in this look: said in one toast, as a newer toast would hide an older one unseen.
+  const said: string[] = []
+  // What stands critical now: one line on the bar.
+  const bar: string[] = []
 
   // The context.
   if (s.ctxPercent !== undefined) {
@@ -158,7 +174,7 @@ export async function checkAlerts($: EngineInterface, s: Stats, before: Before, 
     ctx = settle(was, pct, CTX_AT)
     if (levelRank(ctx) > levelRank(was)) {
       if (ctx === 'warn') {
-        $.ui.toast(fmt(d.fx.toastCtx, { n: pct }))
+        said.push(fmt(d.fx.toastCtx, { n: pct }))
         await cue($, 'warn')
       } else if (ctx === 'critical') {
         await notify($, fmt(d.fx.notifyCtx, { n: pct }), 'ctx')
@@ -166,8 +182,8 @@ export async function checkAlerts($: EngineInterface, s: Stats, before: Before, 
       }
     }
     // The line on the bar holds while critical, its figure kept fresh.
-    if (ctx === 'critical') $.ui.toast(fmt(d.fx.barCtx, { n: pct }), { place: 'bar', key: 'ctx', timeoutMs: HOLD_MS })
-    else if (was === 'critical') unbar($, 'ctx')
+    if (ctx === 'critical') bar.push(fmt(d.fx.barCtx, { n: pct }))
+    else if (was === 'critical') unnotify($, 'ctx')
     // A big drop is the mana coming back: a compaction, or a /clear.
     const prior = before.ctxPercent
     if (prior !== undefined && prior >= CTX_AT[0] && prior - pct >= 20) await addFx($, { kind: 'restore', hero: 'main', from: prior })
@@ -184,7 +200,7 @@ export async function checkAlerts($: EngineInterface, s: Stats, before: Before, 
     const key = `limit-${r.kind}`
     if (levelRank(now) > levelRank(was)) {
       if (now === 'warn') {
-        $.ui.toast(fmt(d.fx.toastLimit, { w, n: pct }))
+        said.push(fmt(d.fx.toastLimit, { w, n: pct }))
         await cue($, 'warn')
       } else if (now === 'critical') {
         await notify($, fmt(d.fx.notifyLimit, { w, n: pct, at }), key)
@@ -196,9 +212,14 @@ export async function checkAlerts($: EngineInterface, s: Stats, before: Before, 
           await notify($, fmt(d.fx.limitBack, { w }), `back-${r.kind}`, { at: resets, untilBack: true })
       }
     }
-    if (now === 'critical') $.ui.toast(fmt(d.fx.barLimit, { w, n: pct, at }), { place: 'bar', key, timeoutMs: HOLD_MS })
-    else if (was === 'critical') unbar($, key)
+    if (now === 'critical') bar.push(fmt(d.fx.barLimit, { w, n: pct, at }))
+    else if (was === 'critical') unnotify($, key)
   }
+
+  if (said.length > 0) $.ui.toast(said.join(' · '))
+  const wasBarred = a.ctx === 'critical' || Object.values(a.limits).some(l => l === 'critical')
+  if (bar.length > 0) $.ui.toast(bar.join('   '), { place: 'bar', key: BAR_KEY, timeoutMs: HOLD_MS })
+  else if (wasBarred) $.ui.toast(undefined, { place: 'bar', key: BAR_KEY })
 
   // The prompt cache went cold.
   if (before.cacheWarm === true && s.cacheWarm === false) await addFx($, { kind: 'freeze' })

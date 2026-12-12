@@ -146,14 +146,15 @@ const EMOJI: Record<string, string> = {
   dragon: '🐉',
 }
 
-/** The sprite an agent type wears; an unknown type always gets the same spare one. */
-export const kindOf = (type: string) => {
-  const known = KIND[type]
-  if (known) return known
+/** A string's stable number: the same text always gives the same one. */
+export const hashOf = (text: string) => {
   let hash = 0
-  for (const c of type) hash = (hash * 31 + c.charCodeAt(0)) | 0
-  return SPARE[Math.abs(hash) % SPARE.length] ?? 'robot'
+  for (const c of text) hash = (hash * 31 + c.charCodeAt(0)) | 0
+  return Math.abs(hash)
 }
+
+/** The sprite an agent type wears; an unknown type always gets the same spare one. */
+export const kindOf = (type: string) => KIND[type] ?? SPARE[hashOf(type) % SPARE.length] ?? 'robot'
 
 export const emojiOf = (type: string) => EMOJI[kindOf(type)] ?? '🤖'
 

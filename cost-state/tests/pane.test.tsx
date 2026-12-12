@@ -1,4 +1,7 @@
 import { expect, test } from 'claude-code/testing'
+import type { TestBody } from 'claude-code/testing'
+
+import { DONE, WAIT, WAIT_LOW_MANA } from '../hooks/lines'
 
 const PANE = {
   plugin: 'cost-stats',
@@ -66,7 +69,7 @@ test('the pane shows cost, context and tool counts on every surface', async ($, 
     expect((await ui.find({ type: 'Text', text: /25%/ }))?.text).toContain('25%')
     expect((await ui.find({ type: 'Text', text: /Bash/ }))?.text).toContain('Bash')
     expect((await ui.find({ type: 'Text', text: /^5м$/ }))?.text).toBe('5м')
-    expect((await ui.find({ type: 'Text', text: /ЭКИПАЖ/ }))?.text).toContain('ЭКИПАЖ')
+    expect((await ui.find({ type: 'Text', text: /ГИЛЬДИЯ/ }))?.text).toContain('ГИЛЬДИЯ')
     expect((await ui.find({ type: 'Text', text: /Claude$/ }))?.text).toContain('Claude')
     expect((await ui.find({ type: 'Text', text: /Find auth code/ }))?.text).toContain('Find auth code')
     await ui.unmount()
@@ -153,14 +156,14 @@ test('in a short pane the pinned crew keeps to half its rows, on the terminal an
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
-  // 20 rows: the crew gets 10, room for its frame, header, one hero more than Claude and the "+N" row.
+  // 20 rows: the guild gets 10, room for its frame, header, one hero more than Claude and the "+N" row.
   // The terminal pins it under a scrolling Box; the desktop floats it over the scrolled tree.
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface, props: { ...PANE.props, scroll: { offset: 7, bodyRows: 20 } } })
     expect((await ui.find({ type: 'Text', text: /Claude$/ }))?.text).toContain('Claude')
     expect((await ui.find({ type: 'Text', text: /First helper/ }))?.text).toContain('First helper')
     expect(await ui.find({ type: 'Text', text: /Second helper/ })).toBeUndefined()
-    expect((await ui.find({ type: 'Text', text: /^\+2 ещё$/ }))?.text).toBe('+2 ещё')
+    expect((await ui.find({ type: 'Text', text: /^\+2 в резерве$/ }))?.text).toBe('+2 в резерве')
     expect((await ui.find({ type: 'Text', text: /^Сегодня$/ }))?.text).toBe('Сегодня')
     await ui.unmount()
   }
@@ -192,7 +195,8 @@ test('the crew wears pixel sprites off the terminal and emoji on it', async ($, 
   expect(sprites).toHaveLength(2)
   expect(JSON.stringify(sprites[0])).toContain('Claude')
   expect(JSON.stringify(sprites[0])).toContain('<rect')
-  expect((await desk.find({ type: 'Text', text: /финишировал/ }))?.text).toContain('финишировал')
+  // A Plan agent wears the navigator, and a navigator back from its quest says so its own way.
+  expect((await desk.find({ type: 'Text', text: new RegExp(DONE.navigator!) }))?.text).toBe(DONE.navigator)
   expect((await desk.find({ type: 'Text', text: /🏆 1/ }))?.text).toContain('🏆 1')
   await desk.unmount()
 
@@ -201,4 +205,84 @@ test('the crew wears pixel sprites off the terminal and emoji on it', async ($, 
   expect((await term.find({ type: 'Text', text: /Claude$/ }))?.text).toBe('🧙 Claude')
   expect((await term.find({ type: 'Text', text: /Map the repo/ }))?.text).toBe('🧭 Map the repo')
   await term.unmount()
+})
+
+// ---------- the guild's lines ----------
+
+type On = Parameters<TestBody>[1]
+
+/** A quiet session with no agents: the spend and the context come from `usage`. */
+function guild(on: On, usage: () => { usd: number; percent: number }) {
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.status', () => ({ value: undefined }))
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('clock.every', () => ({ value: undefined }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('command.register', () => ({ value: { command: 'spend' } }))
+  on('session.usage', () => {
+    const { usd, percent } = usage()
+    return { value: { startedAt: 990_000, context: { tokens: 0, window: 200_000, percent }, rateLimits: [], cost: { usd } } }
+  })
+  on('session.measure', (_, e) => ({ changed: e.changed }))
+  on('agent.list', () => ({ value: [] }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: {} }))
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  on('turn.complete', () => ({ text: '' }))
+}
+
+const WIDE = { ...PANE, surface: 'desktop', props: { ...PANE.props, bodyColumns: 80 } } as const
+const turn = { answer: '', durationMs: 1000, isAborted: false, turnId: 't', reason: 'answer' } as const
+const ask = (text: string) => ({ text, wait: false, origin: { kind: 'composer' } }) as const
+
+test('Claude names the person by the spend, and a higher title is announced once', async ($, on) => {
+  let usd = 0.5
+  guild(on, () => ({ usd, percent: 10 }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  let ui = await $.ui.mount(WIDE)
+  const first = (await ui.find({ type: 'Text', text: /сударь/ }))?.text
+  expect(WAIT.map(line => line.replace('{t}', 'сударь'))).toContain(first)
+  await ui.unmount()
+  // The same wait keeps the same line, however often the pane redraws.
+  ui = await $.ui.mount(WIDE)
+  expect((await ui.find({ type: 'Text', text: /сударь/ }))?.text).toBe(first)
+  await ui.unmount()
+
+  await $.prompt.submit(ask('go'))
+  usd = 7
+  await $.turn.complete(turn)
+  ui = await $.ui.mount(WIDE)
+  expect((await ui.find({ type: 'Text', text: /графское/ }))?.text).toBe('🎺 Вы возведены в графское достоинство!')
+  await ui.unmount()
+
+  await $.prompt.submit(ask('again'))
+  await $.turn.complete(turn)
+  ui = await $.ui.mount(WIDE)
+  expect(await ui.find({ type: 'Text', text: /графское/ })).toBeUndefined()
+  expect(WAIT.map(line => line.replace('{t}', 'граф'))).toContain((await ui.find({ type: 'Text', text: /граф/ }))?.text)
+  await ui.unmount()
+})
+
+test("a hero's rank grows with its actions", async ($, on) => {
+  guild(on, () => ({ usd: 0, percent: 10 }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const term = await $.ui.mount({ ...WIDE, surface: 'terminal' })
+  expect((await term.find({ type: 'Text', text: /новобранец/ }))?.text).toBe('· новобранец')
+  await term.unmount()
+
+  for (let i = 0; i < 12; i++) await $.tool.call({ tool: 'Bash', command: 'ls' })
+  const desk = await $.ui.mount(WIDE)
+  expect((await desk.find({ type: 'Text', text: /оруженосец/ }))?.text).toBe('· оруженосец')
+  await desk.unmount()
+})
+
+test('with the context near full, Claude speaks of its mana', async ($, on) => {
+  guild(on, () => ({ usd: 2, percent: 85 }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount(WIDE)
+  const line = (await ui.find({ type: 'Text', text: /барон/ }))?.text
+  expect(WAIT_LOW_MANA.map(l => l.replace('{t}', 'барон'))).toContain(line)
+  await ui.unmount()
 })

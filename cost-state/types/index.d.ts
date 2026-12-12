@@ -60,7 +60,17 @@ export type Hero = {
 export type Crew = {
   frame: number
   now: number
-  main: { isWorking: boolean; since: number; doing?: string; actions: number; ctxPercent?: number }
+  main: {
+    isWorking: boolean
+    since: number
+    doing?: string
+    actions: number
+    ctxPercent?: number
+    /** The session's spend so far, for the person's title. */
+    usd?: number
+    /** The title already announced: a higher one earns a promotion line. */
+    titled?: number
+  }
   agents: Hero[]
 }
 

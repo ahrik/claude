@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { AgentInfo, EngineInterface, RenderInput } from 'claude-code'
 
 import type { Crew, Hero, HeroStatus } from '../types'
+import { heroLine, rankOf, thinkLine, titleIndex, waitLine } from './lines'
 import { emojiOf, spriteSvg } from './sprites'
 import { kit, levelColor, short } from './ui'
 
@@ -13,7 +14,7 @@ const initial: Crew = {
 }
 
 // Change the tag when Crew changes shape: it declines what an older version stored.
-const crew = atom({ plugin: 'cost-stats', key: 'crew' } as const, initial, { shape: 'crew-1' })
+const crew = atom({ plugin: 'cost-stats', key: 'crew' } as const, initial, { shape: 'crew-2' })
 
 // ---------- look ----------
 
@@ -90,12 +91,12 @@ const describe = (e: Record<string, unknown>) => {
     case 'Glob':
       return `🗂 ${str('pattern')}`
     case 'WebSearch':
-      return `🌐 ${str('query')}`
+      return `🦅 шлёт ворона: ${str('query')}`
     case 'WebFetch':
       return `🌐 ${str('url')}`
     case 'Agent':
     case 'Task':
-      return `📣 зовёт: ${str('description')}`
+      return `📯 нанимает в гильдию: ${str('description')}`
     default:
       return `🛠 ${tool.replace(/^mcp__[^_]+(?:_[^_]+)*?__/, '')}`
   }
@@ -124,12 +125,15 @@ async function refresh($: EngineInterface, bumpFrame: boolean) {
       endedAt.set(a.id, at)
       if (now - at > KEEP_FINISHED_MS) continue
     }
+    const name = a.name ?? a.description ?? a.type
+    const label = a.label.split('\n')[0]?.trim() ?? ''
     agents.push({
       id: a.id,
-      name: a.name ?? a.description ?? a.type,
+      name,
       type: a.type,
       status,
-      doing: (isActive(status) && doingOf.get(a.id)) || a.label.split('\n')[0] || a.description,
+      // Its tool while it works, else its own label where that says more than its name.
+      doing: (isActive(status) && doingOf.get(a.id)) || (label !== name ? label : ''),
       startTime: a.startTime,
       ctxPercent: a.contextWindowSize ? Math.round((a.tokenCount / a.contextWindowSize) * 100) : undefined,
       actions: actionsOf.get(a.id) ?? 0,
@@ -145,7 +149,7 @@ async function refresh($: EngineInterface, bumpFrame: boolean) {
       now,
       frame: bumpFrame ? c.frame + 1 : c.frame,
       agents,
-      main: { ...c.main, ctxPercent: usage?.context.percent },
+      main: { ...c.main, ctxPercent: usage?.context.percent, usd: usage?.cost?.usd ?? c.main.usd },
     }
   })
   return anyActive
@@ -172,12 +176,20 @@ export async function crewStart($: EngineInterface) {
   ticker?.cancel()
   ticker = undefined
   await refresh($, false).catch(() => undefined)
+  // The title the session starts with needs no fanfare; only one earned from here on does.
+  await update($, crew, c => ({ ...c, main: { ...c.main, titled: c.main.titled ?? titleIndex(c.main.usd) } })).catch(
+    () => undefined,
+  )
 }
 
 export function crewPrompt($: EngineInterface) {
   void (async () => {
     const now = await $.clock.now()
-    await update($, crew, c => ({ ...c, main: { ...c.main, isWorking: true, since: now, doing: undefined } }))
+    await update($, crew, c => ({
+      ...c,
+      // The title reached so far is announced by now: the next promotion is the one to cheer.
+      main: { ...c.main, isWorking: true, since: now, doing: undefined, titled: titleIndex(c.main.usd) },
+    }))
     wake($)
   })().catch(() => undefined)
 }
@@ -241,12 +253,12 @@ export async function renderCrew(
     name: 'Claude',
     type: 'main',
     status: isWorking ? 'running' : 'idle',
-    doing: isWorking ? (c.main.doing ?? '💭 думает…') : 'ждёт твоего хода',
+    doing: isWorking ? (c.main.doing ?? thinkLine(c.main)) : waitLine(c.main),
     startTime: c.main.since,
     ctxPercent: c.main.ctxPercent,
     actions: c.main.actions,
   }
-  // Frame 2 + header 1 + the "+N ещё" row 1; each hero takes 3 (a gap and two rows).
+  // Frame 2 + header 1 + the "+N в резерве" row 1; each hero takes 3 (a gap and two rows).
   const fit = maxRows === undefined ? 8 : Math.floor((maxRows - 4) / 3)
   const heroes = [mainHero, ...c.agents].slice(0, Math.max(1, Math.min(8, fit)))
   const extra = 1 + c.agents.length - heroes.length
@@ -263,10 +275,10 @@ export async function renderCrew(
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between">
         <Text weight="bold" color="claude">
-          🎮 ЭКИПАЖ
+          🛡 ГИЛЬДИЯ
         </Text>
         <Box flexDirection="row" gap={1} flexShrink={0}>
-          {inPlay > 0 && <Text color="claude">▶ {inPlay} в деле</Text>}
+          {inPlay > 0 && <Text color="claude">⚔ {inPlay} на задании</Text>}
           {done > 0 && <Text color="success">🏆 {done}</Text>}
         </Box>
       </Box>
@@ -275,7 +287,8 @@ export async function renderCrew(
         const isMain = hero.id === 'main'
         const elapsed = isOn && hero.startTime > 0 && c.now > 0 ? dur(c.now - hero.startTime) : ''
         const stats = [hero.actions > 0 ? `⚡${hero.actions}` : '', elapsed].filter(Boolean).join(' ')
-        const doing = isOn || hero.status === 'idle' ? hero.doing : STATUS_WORD[hero.status]
+        const doing = isMain ? hero.doing : heroLine(hero)
+        const rank = `· ${rankOf(hero.actions)}`
         const color = STATUS_COLOR[hero.status]
         const hp =
           hero.ctxPercent === undefined ? null : (
@@ -297,10 +310,18 @@ export async function renderCrew(
               </Box>
               <Box flexDirection="column" flexGrow={1} flexShrink={1}>
                 <Box flexDirection="row" justifyContent="space-between" gap={1}>
-                  <Box flexShrink={1}>
-                    <Text weight={isOn || isMain ? 'bold' : 'regular'} dimColor={!isOn && !isMain} wrap="truncate-end">
-                      {hero.name}
-                    </Text>
+                  {/* The rank gives way before the name does. */}
+                  <Box flexDirection="row" gap={1} flexShrink={1}>
+                    <Box flexShrink={1}>
+                      <Text weight={isOn || isMain ? 'bold' : 'regular'} dimColor={!isOn && !isMain} wrap="truncate-end">
+                        {hero.name}
+                      </Text>
+                    </Box>
+                    <Box flexShrink={4}>
+                      <Text dimColor size="footnote" wrap="truncate-end">
+                        {rank}
+                      </Text>
+                    </Box>
                   </Box>
                   <Box flexDirection="row" gap={1} flexShrink={0} alignItems="center">
                     {hp}
@@ -333,10 +354,17 @@ export async function renderCrew(
         return (
           <Box flexDirection="column" marginTop={1}>
             <Box flexDirection="row" justifyContent="space-between">
-              <Box flexShrink={1}>
-                <Text bold={isOn} dimColor={!isOn && !isMain} wrap="truncate-end">
-                  {emojiOf(hero.type)} {hero.name}
-                </Text>
+              <Box flexDirection="row" gap={1} flexShrink={1}>
+                <Box flexShrink={1}>
+                  <Text bold={isOn} dimColor={!isOn && !isMain} wrap="truncate-end">
+                    {emojiOf(hero.type)} {hero.name}
+                  </Text>
+                </Box>
+                <Box flexShrink={4}>
+                  <Text dimColor wrap="truncate-end">
+                    {rank}
+                  </Text>
+                </Box>
               </Box>
               <Box flexShrink={0}>
                 <Text dimColor>
@@ -357,7 +385,7 @@ export async function renderCrew(
           </Box>
         )
       })}
-      {extra > 0 && <Text dimColor>+{extra} ещё</Text>}
+      {extra > 0 && <Text dimColor>+{extra} в резерве</Text>}
     </Box>
   )
   return { tree, rows }

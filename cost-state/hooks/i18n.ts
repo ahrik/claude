@@ -1,0 +1,485 @@
+import type { HeroStatus, Lang } from '../types'
+
+/**
+ * Every word the pane, the band and `/spend` show, in each language the pane speaks. English
+ * is the default; the person picks another with the EN / RU / UZ control or `/spend lang`.
+ *
+ * A pool has the same length in every language and the same line at the same place: a line is
+ * picked by a seed (`pick` in lines.ts), so switching the language keeps the same thought on
+ * screen, only in other words. `{t}` is the person's title; `{n}` a count.
+ */
+
+export const LANGS = ['en', 'ru', 'uz'] as const satisfies readonly Lang[]
+export const DEFAULT_LANG: Lang = 'en'
+
+export const isLang = (v: unknown): v is Lang => typeof v === 'string' && (LANGS as readonly string[]).includes(v)
+
+/** A stored or typed value as a language; anything else is the default. */
+export const asLang = (v: unknown): Lang => (isLang(v) ? v : DEFAULT_LANG)
+
+type Pool = readonly string[]
+type Kinds<T> = Record<'scout' | 'navigator' | 'robot' | 'knight' | 'alien' | 'rogue' | 'bard' | 'monk' | 'dragon', T>
+
+export type Dict = {
+  /** The language's own name, for `/spend lang` and the control's label. */
+  name: string
+
+  // ---------- the pane, the band, /spend ----------
+  title: string
+  command: string
+  paneShown: string
+  paneHidden: string
+  langSet: string
+  langUsage: string
+  showSpend: string
+  hideSpend: string
+  context: string
+  /** Units of a span: seconds, minutes, hours, as suffixes. */
+  unit: { s: string; m: string; h: string }
+  limit: { five_hour: string; seven_day: string; spend_limit: string }
+
+  spend: { title: string; session: string; lastRequest: string; perTurn: string; today: string }
+  ctx: {
+    title: string
+    noData: string
+    cache: string
+    warm: string
+    cold: string
+    tokens: string
+    input: string
+    output: string
+    cacheRead: string
+    cacheWrite: string
+  }
+  limits: { title: string; resets: string }
+  activity: { title: string; session: string; worked: string; messages: string; toolCalls: string }
+  skills: { title: string; none: string; header: string; more: string }
+  allTime: { title: string; spent: string; sessions: string; turns: string; tools: string; outputTokens: string }
+  estimate: string
+  unknownPrice: string
+
+  // ---------- the guild ----------
+  guild: string
+  onQuest: string
+  reserve: string
+  envoy: string
+  /** What a tool call is about, before its argument. */
+  raven: string
+  hire: string
+  sendEnvoy: string
+  statusWord: Record<HeroStatus, string>
+
+  /** The person's titles by spend, сударь up to a king; `promo` announces a new one. */
+  titles: readonly { name: string; promo: string }[]
+  /** A hero's ranks by its actions, recruit up to legend. */
+  ranks: readonly string[]
+
+  wait: Pool
+  waitLowMana: Pool
+  think: Pool
+  thinkLowMana: string
+  busy: Kinds<Pool>
+  done: Kinds<string>
+  onStatus: Record<'pending' | 'waiting' | 'idle' | 'failed' | 'killed', Pool>
+  envoyAway: Pool
+  envoyBack: Pool
+  busyAny: Pool
+  doneAny: Pool
+  idleLowMana: string
+}
+
+const en: Dict = {
+  name: 'English',
+
+  title: 'Spend',
+  command: 'Show or hide the spend and stats pane',
+  paneShown: 'Spend pane shown.',
+  paneHidden: 'Spend pane hidden.',
+  langSet: 'Language: English.',
+  langUsage: 'Usage: /spend lang en|ru|uz',
+  showSpend: 'Show spend',
+  hideSpend: 'Hide spend',
+  context: 'context',
+  unit: { s: 's', m: 'm', h: 'h' },
+  limit: { five_hour: '5 h', seven_day: '7 days', spend_limit: 'budget' },
+
+  spend: { title: 'Spend', session: 'this session', lastRequest: 'Last request', perTurn: 'Average per turn', today: 'Today' },
+  ctx: {
+    title: 'Context',
+    noData: 'No data until the first reply',
+    cache: 'Prompt cache',
+    warm: 'warm',
+    cold: 'cold',
+    tokens: 'tokens this session',
+    input: 'In',
+    output: 'Out',
+    cacheRead: 'Cache rd',
+    cacheWrite: 'Cache wr',
+  },
+  limits: { title: 'Limits', resets: 'resets' },
+  activity: { title: 'Activity', session: 'session time', worked: 'Claude worked', messages: 'Messages / turns', toolCalls: 'Tool calls' },
+  skills: { title: 'Skills', none: 'None used this session', header: 'session / all time', more: 'more' },
+  allTime: {
+    title: 'All time',
+    spent: 'Spent',
+    sessions: 'Sessions today / all',
+    turns: 'Turns in all',
+    tools: 'Tool calls in all',
+    outputTokens: 'Output tokens in all',
+  },
+  estimate: 'An estimate from list prices, not a bill.',
+  unknownPrice: ' One model has no known price.',
+
+  guild: 'GUILD',
+  onQuest: '{n} on a quest',
+  reserve: '+{n} in reserve',
+  envoy: 'envoy',
+  raven: 'sends a raven',
+  hire: 'hires for the guild',
+  sendEnvoy: 'sends an envoy',
+  statusWord: {
+    pending: 'at the start',
+    running: 'at work',
+    waiting: 'waiting',
+    idle: 'resting',
+    completed: 'finished',
+    failed: 'fell',
+    killed: 'stopped',
+  },
+
+  titles: [
+    { name: 'sir', promo: '' },
+    { name: 'baron', promo: '🎺 You are made a baron!' },
+    { name: 'count', promo: '🎺 You are raised to the rank of count!' },
+    { name: 'duke', promo: '🎺 Henceforth you are a duke!' },
+    { name: 'your majesty', promo: '👑 Long live the king! Your move, your majesty' },
+  ],
+  ranks: ['recruit', 'squire', 'knight', 'veteran', 'master', 'legend'],
+
+  wait: [
+    'Awaiting your move, {t}',
+    'Your move, {t}',
+    'Staff at the ready. Command me, {t}',
+    'Awaiting your decision, {t}',
+    'The guild awaits your orders, {t}',
+    'The scroll is ready, {t}. What next?',
+    'Resting by the campfire. Call me, {t}',
+    'I hear and obey, {t}',
+  ],
+  waitLowMana: [
+    'Time to /compact, {t}: my mana runs dry',
+    'My head is swimming, {t}. The scroll is nearly full',
+    'A couple more spells, {t}, and I am spent',
+  ],
+  think: ['💭 thinking…', '📜 leafing through the grimoire…', '🔮 gazing into the crystal ball…', '🧪 brewing a potion…', '✨ weaving a spell…'],
+  thinkLowMana: '💭 wringing out the last drops of mana…',
+  busy: {
+    scout: ['sniffing around', 'prowling the back alleys'],
+    navigator: ['charting a course', 'reading the stars'],
+    robot: ['computing… beep', 'turning its gears'],
+    knight: ['in the thick of battle', 'storming the wall'],
+    alien: ['studying earthlings', 'catching a signal'],
+    rogue: ['sneaking about'],
+    bard: ['composing a ballad'],
+    monk: ['meditating'],
+    dragon: ['stoking the flames'],
+  },
+  done: {
+    scout: 'back with a map',
+    navigator: 'course charted',
+    robot: 'task complete, beep-boop',
+    knight: 'carried the day',
+    alien: 'contact established',
+    rogue: 'loot in the sack',
+    bard: 'the ballad is sung',
+    monk: 'enlightened',
+    dragon: 'treasure under its wing',
+  },
+  onStatus: {
+    pending: ['saddling a horse', 'sharpening a sword', 'packing a knapsack', 'taking orders'],
+    waiting: ['waiting for reinforcements', 'waiting at the gates'],
+    idle: ['at the tavern 🍺', 'warming by the fire', 'polishing armor'],
+    failed: ['fell in battle', 'tripped over a bug', 'failed the quest'],
+    killed: ['recalled from the campaign', 'sent home'],
+  },
+  envoyAway: ['on a far journey', 'carrying a dispatch', 'toiling in a session of its own'],
+  envoyBack: ['back with a dispatch', 'at the gates with news'],
+  busyAny: ['on a campaign', 'on a quest'],
+  doneAny: ['back with loot', 'quest complete'],
+  idleLowMana: 'spent, mana at zero',
+}
+
+const ru: Dict = {
+  name: 'Русский',
+
+  title: 'Расходы',
+  command: 'Открыть панель расходов и статистики',
+  paneShown: 'Панель расходов открыта.',
+  paneHidden: 'Панель расходов скрыта.',
+  langSet: 'Язык: русский.',
+  langUsage: 'Использование: /spend lang en|ru|uz',
+  showSpend: 'Показать расходы',
+  hideSpend: 'Скрыть расходы',
+  context: 'контекст',
+  unit: { s: 'с', m: 'м', h: 'ч' },
+  limit: { five_hour: '5 ч', seven_day: '7 дн', spend_limit: 'бюджет' },
+
+  spend: { title: 'Расходы', session: 'за сессию', lastRequest: 'Последний запрос', perTurn: 'В среднем за ход', today: 'Сегодня' },
+  ctx: {
+    title: 'Контекст',
+    noData: 'Нет данных до первого ответа',
+    cache: 'Кэш промпта',
+    warm: 'тёплый',
+    cold: 'остыл',
+    tokens: 'токены за сессию',
+    input: 'Вход',
+    output: 'Выход',
+    cacheRead: 'Кэш чт.',
+    cacheWrite: 'Кэш зап.',
+  },
+  limits: { title: 'Лимиты', resets: 'сброс' },
+  activity: {
+    title: 'Активность',
+    session: 'длится сессия',
+    worked: 'Claude работал',
+    messages: 'Сообщений / ходов',
+    toolCalls: 'Вызовов инструментов',
+  },
+  skills: { title: 'Скиллы', none: 'В этой сессии не вызывались', header: 'сессия / всего', more: 'ещё' },
+  allTime: {
+    title: 'За всё время',
+    spent: 'Потрачено',
+    sessions: 'Сессий сегодня / всего',
+    turns: 'Ходов всего',
+    tools: 'Инструментов всего',
+    outputTokens: 'Выход токенов всего',
+  },
+  estimate: 'Оценка по прайсу, не счёт.',
+  unknownPrice: ' Есть модель без цены.',
+
+  guild: 'ГИЛЬДИЯ',
+  onQuest: '{n} на задании',
+  reserve: '+{n} в резерве',
+  envoy: 'гонец',
+  raven: 'шлёт ворона',
+  hire: 'нанимает в гильдию',
+  sendEnvoy: 'отправляет гонца',
+  statusWord: {
+    pending: 'на старте',
+    running: 'в деле',
+    waiting: 'ждёт',
+    idle: 'отдыхает',
+    completed: 'финишировал',
+    failed: 'упал',
+    killed: 'остановлен',
+  },
+
+  titles: [
+    { name: 'сударь', promo: '' },
+    { name: 'барон', promo: '🎺 Вы пожалованы в бароны!' },
+    { name: 'граф', promo: '🎺 Вы возведены в графское достоинство!' },
+    { name: 'герцог', promo: '🎺 Отныне вы герцог!' },
+    { name: 'ваше величество', promo: '👑 Да здравствует король! Ваш ход, ваше величество' },
+  ],
+  ranks: ['новобранец', 'оруженосец', 'рыцарь', 'ветеран', 'мастер', 'легенда'],
+
+  wait: [
+    'Жду вашего хода, {t}',
+    'Ваш ход, {t}',
+    'Посох наготове. Приказывайте, {t}',
+    'Жду решения, {t}',
+    'Гильдия ждёт указаний, {t}',
+    'Свиток готов, {t}. Что дальше?',
+    'Отдыхаю у костра. Зовите, {t}',
+    'Слушаю и повинуюсь, {t}',
+  ],
+  waitLowMana: [
+    'Пора /compact, {t}: мана на исходе',
+    'Голова пухнет, {t}. Свиток почти исписан',
+    'Ещё пара заклинаний, {t}, и я выдохнусь',
+  ],
+  think: ['💭 думает…', '📜 листает гримуар…', '🔮 глядит в хрустальный шар…', '🧪 варит зелье…', '✨ плетёт заклинание…'],
+  thinkLowMana: '💭 выжимает последние капли маны…',
+  busy: {
+    scout: ['вынюхивает', 'рыщет по закоулкам'],
+    navigator: ['прокладывает курс', 'сверяется со звёздами'],
+    robot: ['вычисляет… бип', 'крутит шестерёнки'],
+    knight: ['рубится', 'штурмует стену'],
+    alien: ['изучает землян', 'ловит сигнал'],
+    rogue: ['крадётся'],
+    bard: ['сочиняет балладу'],
+    monk: ['медитирует'],
+    dragon: ['раздувает пламя'],
+  },
+  done: {
+    scout: 'вернулся с картой',
+    navigator: 'курс проложен',
+    robot: 'задача выполнена, бип-буп',
+    knight: 'одержал победу',
+    alien: 'контакт установлен',
+    rogue: 'добыча в мешке',
+    bard: 'баллада сложена',
+    monk: 'просветлён',
+    dragon: 'сокровища под крылом',
+  },
+  onStatus: {
+    pending: ['седлает коня', 'точит меч', 'собирает котомку', 'получает задание'],
+    waiting: ['ждёт подкрепления', 'ждёт у ворот'],
+    idle: ['в таверне 🍺', 'греется у костра', 'чистит доспехи'],
+    failed: ['пал в бою', 'споткнулся о баг', 'провалил квест'],
+    killed: ['отозван из похода', 'отправлен домой'],
+  },
+  envoyAway: ['в дальнем походе', 'везёт донесение', 'трудится в своей сессии'],
+  envoyBack: ['вернулся с донесением', 'ждёт у ворот с вестями'],
+  busyAny: ['в походе', 'выполняет квест'],
+  doneAny: ['вернулся с добычей', 'квест выполнен'],
+  idleLowMana: 'выдохся, мана на нуле',
+}
+
+// Uzbek in the Latin script, with the official oʻ and gʻ (U+02BB) and the tutuq belgisi ʼ (U+02BC).
+const uz: Dict = {
+  name: 'Oʻzbekcha',
+
+  title: 'Xarajatlar',
+  command: 'Xarajatlar va statistika panelini ochish yoki yopish',
+  paneShown: 'Xarajatlar paneli ochildi.',
+  paneHidden: 'Xarajatlar paneli yashirildi.',
+  langSet: 'Til: oʻzbekcha.',
+  langUsage: 'Foydalanish: /spend lang en|ru|uz',
+  showSpend: 'Xarajatlarni koʻrsatish',
+  hideSpend: 'Xarajatlarni yashirish',
+  context: 'kontekst',
+  unit: { s: ' s', m: ' daq', h: ' soat' },
+  limit: { five_hour: '5 soat', seven_day: '7 kun', spend_limit: 'byudjet' },
+
+  spend: { title: 'Xarajatlar', session: 'sessiya uchun', lastRequest: 'Oxirgi soʻrov', perTurn: 'Bir navbatga oʻrtacha', today: 'Bugun' },
+  ctx: {
+    title: 'Kontekst',
+    noData: 'Birinchi javobgacha maʼlumot yoʻq',
+    cache: 'Prompt keshi',
+    warm: 'iliq',
+    cold: 'sovigan',
+    tokens: 'sessiyadagi tokenlar',
+    input: 'Kirish',
+    output: 'Chiqish',
+    cacheRead: 'Kesh oʻq.',
+    cacheWrite: 'Kesh yoz.',
+  },
+  limits: { title: 'Limitlar', resets: 'tiklanish' },
+  activity: {
+    title: 'Faollik',
+    session: 'sessiya davomiyligi',
+    worked: 'Claude ishladi',
+    messages: 'Xabarlar / navbatlar',
+    toolCalls: 'Asbob chaqiruvlari',
+  },
+  skills: { title: 'Skillar', none: 'Bu sessiyada chaqirilmagan', header: 'sessiya / jami', more: 'yana' },
+  allTime: {
+    title: 'Hamma vaqt',
+    spent: 'Sarflandi',
+    sessions: 'Sessiyalar bugun / jami',
+    turns: 'Jami navbatlar',
+    tools: 'Jami asbob chaqiruvlari',
+    outputTokens: 'Jami chiqish tokenlari',
+  },
+  estimate: 'Narxlar boʻyicha taxmin, hisob emas.',
+  unknownPrice: ' Narxi nomaʼlum model bor.',
+
+  guild: 'GILDIYA',
+  onQuest: '{n} topshiriqda',
+  reserve: '+{n} zaxirada',
+  envoy: 'chopar',
+  raven: 'qargʻa uchirmoqda',
+  hire: 'gildiyaga yollamoqda',
+  sendEnvoy: 'chopar joʻnatmoqda',
+  statusWord: {
+    pending: 'startda',
+    running: 'ishda',
+    waiting: 'kutmoqda',
+    idle: 'dam olmoqda',
+    completed: 'marraga yetdi',
+    failed: 'yiqildi',
+    killed: 'toʻxtatildi',
+  },
+
+  titles: [
+    { name: 'janob', promo: '' },
+    { name: 'baron', promo: '🎺 Sizga baron unvoni berildi!' },
+    { name: 'graf', promo: '🎺 Siz graf darajasiga koʻtarildingiz!' },
+    { name: 'gersog', promo: '🎺 Bundan buyon siz gersogsiz!' },
+    { name: 'oliy hazratlari', promo: '👑 Yashasin qirol! Navbat sizda, oliy hazratlari' },
+  ],
+  ranks: ['yangi askar', 'navkar', 'ritsar', 'faxriy', 'usta', 'afsona'],
+
+  wait: [
+    'Yurishingizni kutyapman, {t}',
+    'Navbat sizda, {t}',
+    'Hassa shay. Buyuring, {t}',
+    'Qaroringizni kutyapman, {t}',
+    'Gildiya farmoningizni kutmoqda, {t}',
+    'Oʻram tayyor, {t}. Endi nima?',
+    'Gulxan yonida dam olyapman. Chaqiring, {t}',
+    'Bosh ustiga, {t}',
+  ],
+  waitLowMana: [
+    '/compact vaqti keldi, {t}: mana tugayapti',
+    'Boshim gʻovlab ketdi, {t}. Oʻram deyarli toʻldi',
+    'Yana bir-ikki afsun, {t}, va holdan toyaman',
+  ],
+  think: ['💭 oʻylayapti…', '📜 sehrnomani varaqlayapti…', '🔮 billur sharga boqmoqda…', '🧪 iksir qaynatmoqda…', '✨ afsun toʻqimoqda…'],
+  thinkLowMana: '💭 mananing soʻnggi tomchilarini siqmoqda…',
+  busy: {
+    scout: ['iz olmoqda', 'tor koʻchalarni kezmoqda'],
+    navigator: ['yoʻl chizmoqda', 'yulduzlarga qarab moʻljal olmoqda'],
+    robot: ['hisoblamoqda… bip', 'tishli gʻildiraklarini aylantirmoqda'],
+    knight: ['jang qilmoqda', 'qalʼa devoriga hujum qilmoqda'],
+    alien: ['yerliklarni oʻrganmoqda', 'signal tutmoqda'],
+    rogue: ['pusib yurmoqda'],
+    bard: ['doston toʻqimoqda'],
+    monk: ['mulohazaga choʻmgan'],
+    dragon: ['olov puflamoqda'],
+  },
+  done: {
+    scout: 'xarita bilan qaytdi',
+    navigator: 'yoʻl chizildi',
+    robot: 'vazifa bajarildi, bip-bup',
+    knight: 'gʻalaba qozondi',
+    alien: 'aloqa oʻrnatildi',
+    rogue: 'oʻlja qopda',
+    bard: 'doston tayyor',
+    monk: 'maʼrifatga erishdi',
+    dragon: 'xazina qanoti ostida',
+  },
+  onStatus: {
+    pending: ['otini egarlamoqda', 'qilichini charxlamoqda', 'xurjunini yigʻmoqda', 'topshiriq olmoqda'],
+    waiting: ['madad kutmoqda', 'darvoza oldida kutmoqda'],
+    idle: ['choyxonada 🍵', 'gulxan yonida isinmoqda', 'sovutini tozalamoqda'],
+    failed: ['jangda qulab tushdi', 'bagga qoqildi', 'topshiriqni uddalay olmadi'],
+    killed: ['yurishdan chaqirib olindi', 'uyiga joʻnatildi'],
+  },
+  envoyAway: ['uzoq safarda', 'maktub olib ketmoqda', 'oʻz sessiyasida mehnat qilmoqda'],
+  envoyBack: ['maktub bilan qaytdi', 'darvoza oldida xabar bilan kutmoqda'],
+  busyAny: ['safarda', 'topshiriq bajarmoqda'],
+  doneAny: ['oʻlja bilan qaytdi', 'topshiriq bajarildi'],
+  idleLowMana: 'holdan toydi, mana nolda',
+}
+
+export const DICTS: Record<Lang, Dict> = { en, ru, uz }
+
+/** The words of a language. */
+export const dictOf = (lang: Lang): Dict => DICTS[lang] ?? en
+
+/** A template with `{n}` filled. */
+export const fill = (text: string, n: number | string) => text.replace('{n}', String(n))
+
+/** A tool call's words, kept as a mark until drawn: the language may change while it runs. */
+export const VERB = { raven: '⟪raven⟫', hire: '⟪hire⟫', sendEnvoy: '⟪sendEnvoy⟫' } as const
+
+/** A hero's row with its marks put in the pane's words. */
+export const say = (text: string, d: Dict) =>
+  text.replace(/⟪(raven|hire|sendEnvoy)⟫/g, (_, k: keyof typeof VERB) => d[k])
+
+// ---------- the person's choice ----------
+
+/** The store key of the choice, kept across sessions. */
+export const LANG_KEY = 'lang'

@@ -1,3 +1,6 @@
+/** The language the pane speaks: English by default, or Russian, or Uzbek (Latin script). */
+export type Lang = 'en' | 'ru' | 'uz'
+
 export type Totals = {
   usd: number
   turns: number
@@ -76,6 +79,6 @@ export type Crew = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang }
   }
 }

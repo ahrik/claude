@@ -86,6 +86,34 @@ export type Dict = {
   busyAny: Pool
   doneAny: Pool
   idleLowMana: string
+
+  // ---------- alarms ----------
+  /** `{n}` a share in percent, `{w}` a rate-limit window's name, `{at}` the time it resets. */
+  fx: {
+    toastCtx: string
+    barCtx: string
+    notifyCtx: string
+    toastLimit: string
+    barLimit: string
+    notifyLimit: string
+    limitBack: string
+    bannerCtxWarn: string
+    bannerCtxCritical: string
+    hintCtxWarn: string
+    hintCtxCritical: string
+    bannerLimit: string
+    hintLimit: string
+    compact: string
+    fading: string
+    soundOn: string
+    soundOff: string
+    mascotOn: string
+    mascotOff: string
+    notifyOn: string
+    notifyOff: string
+    demo: string
+    usage: string
+  }
 }
 
 const en: Dict = {
@@ -207,6 +235,31 @@ const en: Dict = {
   busyAny: ['on a campaign', 'on a quest'],
   doneAny: ['back with loot', 'quest complete'],
   idleLowMana: 'spent, mana at zero',
+  fx: {
+    toastCtx: '🧪 Mana at {n}%: time to think of /compact',
+    barCtx: '⚠ Mana {n}% · /compact',
+    notifyCtx: 'Context at {n}%: Claude will soon compact the conversation by itself',
+    toastLimit: '⏳ {w} limit at {n}%',
+    barLimit: '⚠ {w} limit {n}% · resets {at}',
+    notifyLimit: 'The {w} limit is at {n}%; it resets {at}',
+    limitBack: 'The {w} limit has reset: back to the quest',
+    bannerCtxWarn: 'Mana runs low: {n}%',
+    bannerCtxCritical: 'Mana nearly gone: {n}%',
+    hintCtxWarn: 'Time to think of /compact',
+    hintCtxCritical: 'Compaction comes soon. Compact now, while you remember what matters.',
+    bannerLimit: '{w} limit: {n}%',
+    hintLimit: 'Resets at {at}',
+    compact: 'Compact',
+    fading: 'cooling',
+    soundOn: 'Sounds on.',
+    soundOff: 'Sounds off.',
+    mascotOn: 'The mascot is back by the prompt.',
+    mascotOff: 'The mascot has left the prompt.',
+    notifyOn: 'Alarm notifications on.',
+    notifyOff: 'Alarm notifications off.',
+    demo: 'A rehearsal of every alarm, about 30 seconds.',
+    usage: 'Usage: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
+  },
 }
 
 const ru: Dict = {
@@ -334,6 +387,31 @@ const ru: Dict = {
   busyAny: ['в походе', 'выполняет квест'],
   doneAny: ['вернулся с добычей', 'квест выполнен'],
   idleLowMana: 'выдохся, мана на нуле',
+  fx: {
+    toastCtx: '🧪 Мана {n}%: пора подумать о /compact',
+    barCtx: '⚠ Мана {n}% · /compact',
+    notifyCtx: 'Контекст {n}%: скоро Claude сам сожмёт разговор',
+    toastLimit: '⏳ Лимит {w}: {n}%',
+    barLimit: '⚠ Лимит {w}: {n}% · сброс в {at}',
+    notifyLimit: 'Лимит {w}: {n}%, сбросится в {at}',
+    limitBack: 'Лимит {w} восстановился: снова в поход',
+    bannerCtxWarn: 'Мана на исходе: {n}%',
+    bannerCtxCritical: 'Мана почти иссякла: {n}%',
+    hintCtxWarn: 'Пора подумать о /compact',
+    hintCtxCritical: 'Скоро автосжатие. Сожми сам, пока помнишь, что важно.',
+    bannerLimit: 'Лимит {w}: {n}%',
+    hintLimit: 'Сбросится в {at}',
+    compact: 'Сжать',
+    fading: 'остывает',
+    soundOn: 'Звуки включены.',
+    soundOff: 'Звуки выключены.',
+    mascotOn: 'Маскот снова у поля ввода.',
+    mascotOff: 'Маскот ушёл от поля ввода.',
+    notifyOn: 'Уведомления о тревогах включены.',
+    notifyOff: 'Уведомления о тревогах выключены.',
+    demo: 'Репетиция всех тревог, около 30 секунд.',
+    usage: 'Использование: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
+  },
 }
 
 // Uzbek in the Latin script, with the official oʻ and gʻ (U+02BB) and the tutuq belgisi ʼ (U+02BC).
@@ -462,6 +540,31 @@ const uz: Dict = {
   busyAny: ['safarda', 'topshiriq bajarmoqda'],
   doneAny: ['oʻlja bilan qaytdi', 'topshiriq bajarildi'],
   idleLowMana: 'holdan toydi, mana nolda',
+  fx: {
+    toastCtx: '🧪 Mana {n}%: /compact haqida oʻylash vaqti',
+    barCtx: '⚠ Mana {n}% · /compact',
+    notifyCtx: 'Kontekst {n}%: tez orada Claude suhbatni oʻzi siqadi',
+    toastLimit: '⏳ {w} limiti: {n}%',
+    barLimit: '⚠ {w} limiti: {n}% · {at} da tiklanadi',
+    notifyLimit: '{w} limiti {n}% da; {at} da tiklanadi',
+    limitBack: '{w} limiti tiklandi: yana yurishga',
+    bannerCtxWarn: 'Mana tugayapti: {n}%',
+    bannerCtxCritical: 'Mana deyarli tugadi: {n}%',
+    hintCtxWarn: '/compact haqida oʻylash vaqti',
+    hintCtxCritical: 'Tez orada avtomatik siqish. Muhimini eslab turganingizda oʻzingiz siqing.',
+    bannerLimit: '{w} limiti: {n}%',
+    hintLimit: '{at} da tiklanadi',
+    compact: 'Siqish',
+    fading: 'sovumoqda',
+    soundOn: 'Ovozlar yoqildi.',
+    soundOff: 'Ovozlar oʻchirildi.',
+    mascotOn: 'Maskot yana kiritish maydoni yonida.',
+    mascotOff: 'Maskot kiritish maydonidan ketdi.',
+    notifyOn: 'Xavf bildirishnomalari yoqildi.',
+    notifyOff: 'Xavf bildirishnomalari oʻchirildi.',
+    demo: 'Barcha xavflarning mashqi, taxminan 30 soniya.',
+    usage: 'Foydalanish: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
+  },
 }
 
 export const DICTS: Record<Lang, Dict> = { en, ru, uz }

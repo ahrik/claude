@@ -27,6 +27,8 @@ The pane speaks English by default, and Russian or Uzbek at the press of a butto
   - [Mana: when the context runs low](#mana-when-the-context-runs-low)
   - [Envoys: sessions of their own](#envoys-sessions-of-their-own)
   - [In the terminal](#in-the-terminal)
+- [Alarms](#alarms)
+  - [What raises an alarm](#what-raises-an-alarm) · [How it shows](#how-it-shows) · [Sound, mascot, notifications](#sound-mascot-notifications) · [A rehearsal: `/spend demo`](#a-rehearsal-spend-demo)
 - [Languages](#languages)
 - [What is kept between sessions](#what-is-kept-between-sessions)
 
@@ -73,13 +75,15 @@ A one-line row sits above the prompt box:
 ```
 
 - **💰 Hide spend / Show spend** is a button: it hides the pane or brings it back.
-- Next to it: the session's cost so far and how full the context is.
+- Next to it: the session's cost so far and how full the context is, in amber from 50% and in red from 80%.
 
 The row steps aside while Claude Code shows one of its surveys there. The plugin also posts the same two figures as
 its status, `💰 $6.84 · context 48%`.
 
 **`/spend`** does what the button does: it shows the pane if it is hidden and hides it if it is shown.
 `/spend lang en|ru|uz` switches the language (see [Languages](#languages)).
+`/spend sound on|off`, `/spend mascot on|off`, `/spend notify on|off` and `/spend demo` set up the
+[alarms](#alarms). Anything else after `/spend` prints the usage.
 
 The pane opens by itself when a session starts. If you hide it (with the button, `/spend`, or the pane's own ✕), it
 stays hidden in later sessions too, until you show it again.
@@ -390,6 +394,82 @@ mark, its ⚡ count and timer and a state icon on the right, and under it a litt
 while the hero works, a full green line at the finish, a line broken by ╳ for a fall, dots while it waits. Bars are
 drawn with block characters.
 
+## Alarms
+
+Some moments need your eye even while you look elsewhere: the context about to be compacted, a rate limit about to
+run out, the prompt cache gone cold. The pane marks each with a small fantasy animation, and the worst of them also
+reach you outside the pane.
+
+<p align="center">
+  <img src="docs/images/alerts.png" width="600" alt="A red banner, Mana nearly gone: 95%, with a Compact button; the mana flask from full and blue to nearly empty, red and cracked; four hourglasses from calm to red; the cache flame, embers and frost; the wizard mascot dozing, casting, sweating, panicking and cheering">
+</p>
+
+### What raises an alarm
+
+The context and each rate-limit window have four levels:
+
+| | calm | notice | warn | critical |
+|---|---|---|---|---|
+| Context | under 50% | from 50% | from 80% | from 92% |
+| Rate limit (5 h, 7 days, …) | under 50% | from 50% | from 80% | from 90% |
+
+A level is announced once, when it is reached. It falls back only when the figure drops 5 points below its threshold,
+so a figure that wobbles around 80% does not raise the alarm again and again.
+
+Besides the levels, a few moments play once:
+
+- **The mana comes back.** The context drops by 20 points or more from 50% or above (a compaction or `/clear`): the
+  flask refills before your eyes.
+- **The cache goes cold.** The prompt cache expires: the flame frosts over. In the cache's last minute the flame dies
+  down to embers and the row says *cooling*.
+- **A costly request.** A turn costs $0.50 or more and at least three times the average turn before it: coins spill
+  over the Spend card.
+- **A new title, a new rank, a fall.** Confetti and a crown when you earn a [title](#your-title), a golden ring and ⬆
+  when a hero's [rank](#actions-and-ranks) grows, and a hero that topples and rises as a ghost when it fails or is
+  stopped.
+
+### How it shows
+
+| | Context | Rate limit |
+|---|---|---|
+| **notice** | the flask and the vial turn amber | the hourglass turns amber |
+| **warn** | a red banner at the top of the pane with a **Compact** button; a toast | a red banner with the reset time; a toast |
+| **critical** | the flask shakes, cracks and drips; a line on Claude Code's bar; a system notification | the sand runs fast; a line on the bar; a system notification, and one more when the window resets |
+
+- **The flask** stands beside Claude's figure in the Context card. Its mana is the context still free: blue while
+  calm, amber, then red. A vial of the same mana replaces the context meter.
+- **The hourglass** stands beside each limit row; the sand that has fallen is the share used.
+- **The banner** names the worst alarm of the moment with a pulsing rune. Its **Compact** button compacts the
+  conversation at once, as `/compact` does.
+- **The bar line** stays up while a level is critical and goes when it falls; every critical alarm shares the one
+  line, as in `⚠ Mana 95% · /compact   ⚠ 5 h limit 93% · resets 18:00`. A notification you have not read yet goes
+  with it.
+- **The reset note** is a notification set for the moment a critical limit window resets, shown when you come back.
+
+In the terminal the pane draws no pictures: the banner is a line of text with ⚠, and the cache row shows 🔥, 🪵 or 🧊.
+Toasts, the bar line and notifications work there too.
+
+### Sound, mascot, notifications
+
+- **The mascot** is a small pixel wizard that floats above the prompt, at its right, in the desktop app and the
+  terminal. It dozes while nothing happens, casts while Claude works, sweats at warn, panics with a red ! at critical,
+  and cheers at good news. It needs room above the prompt (7 rows by 16 columns) and holds still if you ask your
+  system for reduced motion or the window is in the background. In the terminal it shows while the pane is hidden:
+  the docked pane covers the place it stands in. `/spend mascot off` sends it away, `/spend mascot on`
+  calls it back. It is on by default.
+- **Sounds** are short 8-bit chimes: a bell at warn, an alarm at critical, and others for a level-up, a title, coins,
+  frost and the mana coming back. At most one sound plays every 30 seconds, unless a more urgent one follows (the
+  alarm at critical right after the bell at warn). They are **off** by default:
+  `/spend sound on` turns them on.
+- **System notifications** come at critical only. `/spend notify off` stops them; the pane, the toasts and the bar
+  line stay. They are on by default.
+
+### A rehearsal: `/spend demo`
+
+`/spend demo` plays every alarm in about 30 seconds on made-up figures: the context climbing to 95%, the 5-hour limit
+to 93%, the cache going cold, a costly request, a level-up, a new title, and a compaction. Then the pane goes back to
+the real figures. The rehearsal schedules no reset note, since its limit is not real.
+
 ## Languages
 
 The pane speaks **English** by default, and also **Russian** and **Uzbek**. Everything it shows switches: the cards,
@@ -420,7 +500,8 @@ The plugin keeps a few things in its own local storage in Claude Code, and nothi
 - the all-time totals (spend, sessions, turns, tool calls, output tokens) and each day's totals;
 - how many times each skill has run in all sessions;
 - whether you want the pane shown;
-- the language you picked.
+- the language you picked;
+- whether sounds, the mascot and alarm notifications are on.
 
 Everything else (this session's figures, the guild, actions, ranks, your title) belongs to the session and starts
 over in the next one.

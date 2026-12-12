@@ -2,7 +2,12 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
 import type { Lang, SkillUse, Stats, Totals } from '../types'
+import { addFx, checkAlerts, checkTurnCost, hhmm, loadPrefs, noteSurface, playing, readAlerts, readPrefs, setPref } from './alerts'
+import type { Before } from './alerts'
 import { crewAnswered, crewPrompt, crewRow, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
+import { cacheSvg, coinsSvg, CTX_AT, flaskSvg, hourglassSvg, levelOf, levelRank, LIMIT_AT, runeSvg, vialSvg } from './fx'
+import type { Level } from './fx'
+import { moodOf, MASCOT_H, MASCOT_W } from './mascot-art'
 import { asLang, DEFAULT_LANG, DICTS, isLang, LANG_KEY, LANGS } from './i18n'
 import type { Dict } from './i18n'
 import { dur, kit, levelColor, money, short, tok } from './ui'
@@ -59,14 +64,6 @@ const dayOf = (ms: number) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-const hhmm = (iso?: string) => {
-  if (!iso) return ''
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime())
-    ? ''
-    : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
-
 const limitName = (d: Dict, kind: string) =>
   kind === 'five_hour' || kind === 'seven_day' || kind === 'spend_limit' ? d.limit[kind] : kind
 
@@ -115,7 +112,9 @@ async function loadTotals($: EngineInterface) {
 async function measure($: EngineInterface, u: SessionUsage | SessionMeasureInput) {
   const now = await $.clock.now()
   let gained = 0
+  let before: Before = {}
   await update($, stats, s => {
+    before = { ctxPercent: s.ctxPercent, cacheWarm: s.cacheWarm }
     const usd: number = u.cost?.usd ?? s.costUsd
     // A drop means the ledger restarted (/clear): count from the new figure.
     gained = usd > s.countedUsd ? usd - s.countedUsd : 0
@@ -132,6 +131,7 @@ async function measure($: EngineInterface, u: SessionUsage | SessionMeasureInput
       ctxPercent: u.context?.percent,
       cacheWarm: u.promptCache?.isWarm,
       cacheTtl: u.promptCache?.ttl,
+      cacheExpiresAt: u.promptCache?.expiresAt,
       rateLimits: (u.rateLimits ?? []).map((r) => ({
         kind: r.kind,
         percentUsed: r.percentUsed,
@@ -141,6 +141,87 @@ async function measure($: EngineInterface, u: SessionUsage | SessionMeasureInput
   })
   if (gained > 0) await bump($, { usd: gained })
   await showStatus($)
+  await checkAlerts($, await read($, stats), before, await dictNow($)).catch(() => undefined)
+  await armCache($).catch(() => undefined)
+}
+
+// ---------- the prompt cache's last minute and its going cold ----------
+// Nothing is measured as the cache expires, so timers redraw the pane at its last minute
+// (the flame turns to embers) and at its end (frost).
+
+let cacheTimers: { cancel: () => void }[] = []
+
+/** How long before the cache expires its flame dies down to embers. */
+const FADING_MS = 60_000
+
+async function armCache($: EngineInterface) {
+  for (const t of cacheTimers) t?.cancel?.()
+  cacheTimers = []
+  const s = await read($, stats)
+  const at = s.cacheExpiresAt
+  if (!s.cacheWarm || at === undefined) return
+  const now = await $.clock.now()
+  const redraw = () => void $.clock.now().then(t => update($, stats, x => ({ ...x, now: t }))).catch(() => undefined)
+  if (at - FADING_MS > now) cacheTimers.push($.clock.after(at - FADING_MS - now, redraw))
+  if (at > now) cacheTimers.push($.clock.after(at - now + 200, () => void coolDown($).catch(() => undefined)))
+}
+
+async function coolDown($: EngineInterface) {
+  const s = await read($, stats)
+  const now = await $.clock.now()
+  if (!s.cacheWarm || (s.cacheExpiresAt ?? Infinity) > now) return
+  await update($, stats, x => ({ ...x, now, cacheWarm: false }))
+  await checkAlerts($, await read($, stats), { ctxPercent: s.ctxPercent, cacheWarm: true }, await dictNow($))
+}
+
+type CacheState = 'warm' | 'fading' | 'cold'
+
+const cacheStateOf = (s: Stats, now: number): CacheState =>
+  !s.cacheWarm ? 'cold' : s.cacheExpiresAt !== undefined && s.cacheExpiresAt - now < FADING_MS ? 'fading' : 'warm'
+
+// ---------- a rehearsal of every alarm: /spend demo ----------
+
+let rehearsal = 0
+
+/** About 30 seconds of made-up figures climbing to every alarm, then the real ones again. */
+async function rehearse($: EngineInterface) {
+  const run = ++rehearsal
+  const d = await dictNow($)
+  const now = await $.clock.now()
+  const resetsAt = new Date(now + 2 * 3600_000).toISOString()
+  const fake = async (patch: Partial<Stats>) => {
+    if (run !== rehearsal) return false
+    const s = await read($, stats)
+    await update($, stats, x => ({ ...x, ...patch }))
+    await checkAlerts($, await read($, stats), { ctxPercent: s.ctxPercent, cacheWarm: s.cacheWarm }, d, { isRehearsal: true })
+    return true
+  }
+  const wait = () => $.clock.sleep(2500)
+  const limit = (percentUsed: number) => [{ kind: 'five_hour', percentUsed, resetsAt }]
+  const steps: (() => Promise<unknown>)[] = [
+    () => fake({ ctxPercent: 35, rateLimits: limit(30), cacheWarm: true, cacheExpiresAt: now + 10 * 60_000 }),
+    () => fake({ ctxPercent: 62, rateLimits: limit(55) }),
+    () => fake({ ctxPercent: 84, rateLimits: limit(82) }),
+    () => fake({ ctxPercent: 95, rateLimits: limit(93) }),
+    async () => fake({ cacheExpiresAt: (await $.clock.now()) + 30_000 }),
+    () => fake({ cacheWarm: false }),
+    () => addFx($, { kind: 'coins' }),
+    () => addFx($, { kind: 'levelUp', hero: 'main' }),
+    () => addFx($, { kind: 'promote', hero: 'main' }),
+    () => fake({ ctxPercent: 18, rateLimits: limit(10) }),
+  ]
+  for (const step of steps) {
+    if (run !== rehearsal) return
+    await step()
+    await wait()
+  }
+  if (run !== rehearsal) return
+  // The real figures again: what the rehearsal raised falls away with them.
+  const s = await read($, stats)
+  const u = await $.session.usage()
+  await update($, stats, x => ({ ...x, rateLimits: [], ctxPercent: undefined }))
+  await checkAlerts($, { ...s, ctxPercent: 0, rateLimits: s.rateLimits.map(r => ({ ...r, percentUsed: 0 })) }, {}, d, { isRehearsal: true })
+  await measure($, u)
 }
 
 async function showStatus($: EngineInterface) {
@@ -151,6 +232,19 @@ async function showStatus($: EngineInterface) {
 }
 
 let ticker: { cancel: () => void } | undefined
+
+/** Whether a survey of Claude Code's stands above the prompt: the mascot steps aside for it. */
+let isSurveyUp = false
+
+/** Columns the pane takes docked at the terminal's right, its rule included; 0 when it is not docked there. */
+let dockCols = 0
+
+/** Notes where the pane stands; a change draws the mascot again, clear of it. */
+function setDock($: EngineInterface, cols: number) {
+  if (cols === dockCols) return
+  dockCols = cols
+  $.ui.invalidate('ui.render')
+}
 
 // Skills used: this session's counts, and all sessions' in $.store.
 const skillsUsed = atom({ plugin: 'cost-stats', key: 'skills' } as const, {} as Record<string, SkillUse>, {
@@ -189,7 +283,7 @@ async function togglePane($: EngineInterface) {
 // ---------- the language, kept across sessions ----------
 
 const registerCommand = ($: EngineInterface, d: Dict) =>
-  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz]' }).catch(() => undefined)
+  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | sound|mascot|notify on|off | demo]' }).catch(() => undefined)
 
 /** Speaks `to` from now on, in this session and the next ones: the pane, its title, the band, `/spend`. */
 async function setLang($: EngineInterface, to: Lang) {
@@ -207,11 +301,13 @@ async function setLang($: EngineInterface, to: Lang) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const ran = await next(e)
+    noteSurface(e.surface ?? '')
     const spoken = asLang(await $.store.get(LANG_KEY).catch(() => undefined))
     await update($, lang, () => spoken)
     const d = DICTS[spoken]
     const wanted = (await $.store.get('isPaneWanted').catch(() => undefined)) !== false
     await update($, isPaneWanted, () => wanted)
+    await loadPrefs($).catch(() => undefined)
     if (wanted) void $.ui.open({ id: PANE, title: d.title })
     await registerCommand($, d)
 
@@ -252,8 +348,19 @@ export const register: Register = on => {
       await setLang($, arg)
       return { text: DICTS[arg].langSet }
     }
-    await togglePane($)
     const d = await dictNow($)
+    const SWITCH = { sound: 'isSoundOn', mascot: 'isMascotOn', notify: 'isNotifyOn' } as const
+    if (word === 'sound' || word === 'mascot' || word === 'notify') {
+      if (arg !== 'on' && arg !== 'off') return { text: d.fx.usage }
+      await setPref($, SWITCH[word], arg === 'on')
+      return { text: d.fx[`${word}${arg === 'on' ? 'On' : 'Off'}`] }
+    }
+    if (word === 'demo') {
+      void rehearse($).catch(() => undefined)
+      return { text: d.fx.demo }
+    }
+    if (word) return { text: d.fx.usage }
+    await togglePane($)
     return { text: (await read($, isPaneWanted)) ? d.paneShown : d.paneHidden }
   })
 
@@ -263,6 +370,7 @@ export const register: Register = on => {
   // Closing the pane with its own close mark counts as hiding it.
   on('ui.close', async ($, e, next) => {
     const ran = await next(e)
+    if (e.id === PANE) setDock($, 0)
     if (e.id === PANE && e.origin.kind === 'person') {
       await update($, isPaneWanted, () => false)
       await $.store.set('isPaneWanted', false)
@@ -272,6 +380,10 @@ export const register: Register = on => {
 
   // A one-row band above the prompt: the session's cost and a button that shows or hides the pane.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey !== isSurveyUp) {
+      isSurveyUp = e.props.hasSurvey
+      $.ui.invalidate('ui.render')
+    }
     if (e.props.hasSurvey) return next(e)
     const { Box, Button, Text } = $.ui.resolve(e)
     const s = await read($, stats)
@@ -283,7 +395,7 @@ export const register: Register = on => {
         <Button key="toggle" plain onPress={() => togglePane($)}>
           <Text color="claude">💰 {isOpen ? d.hideSpend : d.showSpend}</Text>
         </Button>
-        <Text dimColor>
+        <Text dimColor={s.ctxPercent === undefined || s.ctxPercent < CTX_AT[1]} color={s.ctxPercent === undefined ? undefined : levelColor(s.ctxPercent)}>
           {money(s.costUsd)}
           {ctx}
         </Text>
@@ -363,9 +475,31 @@ export const register: Register = on => {
       const fresh = await $.session.usage()
       await measure($, fresh)
       await update($, stats, s => ({ ...s, lastTurnUsd: Math.max(0, s.costUsd - s.turnStartUsd) }))
+      await checkTurnCost($, await read($, stats)).catch(() => undefined)
     }
     return ran
   })
+
+  // The mascot floats above the prompt's right end, a Client playing its own frames.
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    const p = await readPrefs($)
+    const room = e.props as { floatRows?: number; floatColumns?: number; isWorking?: boolean }
+    const els = $.ui.resolve(e)
+    // On the terminal a docked pane covers the right of what is above the prompt, wider than a
+    // float may reach: the mascot waits until the pane is hidden.
+    const isCovered = (e.surface === 'terminal' && dockCols > 0) || isSurveyUp
+    if (!p.isMascotOn || isCovered || !('Client' in els) || (room.floatRows ?? 0) < MASCOT_H / 2 || (room.floatColumns ?? 0) < MASCOT_W + 2) return next(e)
+    const { Box, Client } = els
+    const a = await readAlerts($)
+    const now = await $.clock.now().catch(() => 0)
+    const isCheering = playing(a, now).some(ev => ev.kind === 'promote' || ev.kind === 'restore' || (ev.kind === 'levelUp' && ev.hero === 'main'))
+    const mood = moodOf({ isWorking: room.isWorking === true, level: a.ctx, isCheering })
+    return (
+      <Box position="absolute" anchor="above" right={1} width={MASCOT_W} height={MASCOT_H / 2}>
+        <Client key="mascot" module="./mascot.tsx" props={{ mood, level: a.ctx }} width={MASCOT_W} height={MASCOT_H / 2} />
+      </Box>
+    )
+  }).catch(($, e, next) => next(e))
 
   // The terminal scrolls a Box of its own; the other surfaces scroll the whole tree, so there
   // the crew floats over it, moved to the window's bottom at each scroll. A Claude Code that
@@ -385,12 +519,17 @@ export const register: Register = on => {
 type Layout = 'scroll' | 'float' | 'flow'
 
 async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
-  const { Box, Button, Text, Card, Hero, Meter, Row, isTerminal } = kit($, e)
+  const { Box, Button, Text, Svg, Card, Hero, Meter, Row, isTerminal } = kit($, e)
   const s = await read($, stats)
+  const a = await readAlerts($)
+  const now = await $.clock.now().catch(() => s.now)
+  const isDrawn = !isTerminal && Svg !== undefined
   const spoken = asLang(await read($, lang))
   const d = DICTS[spoken]
   const u = d.unit
   const cols = Math.max(20, (e.props as { bodyColumns?: number }).bodyColumns ?? e.viewport?.columns ?? 32)
+  const placement = (e.props as { placement?: string }).placement
+  if (e.surface === 'terminal') setDock($, placement === 'dock' ? cols + 1 : 0)
   // Inside a card: its frame and padding take four columns.
   const inner = cols - 4
   const barW = Math.max(6, Math.min(24, inner - (isTerminal ? 6 : 0)))
@@ -430,32 +569,131 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     </Box>
   )
 
+  // The alarm banner: the context at warn and up, else the worst rate limit there.
+  const worstLimit = s.rateLimits
+    .map(r => ({ r, level: a.limits[r.kind] ?? levelOf(r.percentUsed, LIMIT_AT) }))
+    .sort((x, y) => levelRank(y.level) - levelRank(x.level))[0]
+  const ctxAlarm = s.ctxPercent !== undefined && levelRank(a.ctx) >= 2
+  const limitAlarm = worstLimit && levelRank(worstLimit.level) >= 2 ? worstLimit : undefined
+  const bannerLevel: Level | undefined = ctxAlarm ? a.ctx : limitAlarm?.level
+  const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all))
+  const banner =
+    bannerLevel === undefined ? null : (
+      <Box
+        flexDirection="row"
+        gap={1}
+        alignItems="center"
+        borderStyle="round"
+        borderColor="error"
+        backgroundColor={isTerminal ? undefined : bannerLevel === 'critical' ? 'rgba(255, 45, 45, 0.14)' : 'rgba(229, 83, 75, 0.08)'}
+        paddingX={1}
+      >
+        {isDrawn && Svg ? (
+          <Box flexShrink={0} width={4} height={2} justifyContent="center" alignItems="center">
+            <Svg source={runeSvg(bannerLevel)} alt="⚠" width={28} height={28} isInteractive />
+          </Box>
+        ) : (
+          <Text color="error">⚠</Text>
+        )}
+        <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+          <Text weight="bold" color="error" wrap="truncate-end">
+            {ctxAlarm
+              ? fill(a.ctx === 'critical' ? d.fx.bannerCtxCritical : d.fx.bannerCtxWarn, { n: s.ctxPercent ?? 0 })
+              : fill(d.fx.bannerLimit, { w: limitName(d, limitAlarm?.r.kind ?? ''), n: limitAlarm?.r.percentUsed ?? 0 })}
+          </Text>
+          <Text dimColor size="footnote">
+            {ctxAlarm
+              ? a.ctx === 'critical'
+                ? d.fx.hintCtxCritical
+                : d.fx.hintCtxWarn
+              : fill(d.fx.hintLimit, { at: hhmm(limitAlarm?.r.resetsAt) || '—' })}
+          </Text>
+        </Box>
+        {ctxAlarm ? (
+          <Box flexShrink={0}>
+            <Button key="compact" label={d.fx.compact} onPress={() => void $.session.compact().catch(() => undefined)} />
+          </Box>
+        ) : null}
+      </Box>
+    )
+
+  // The context: a flask of mana by the big figure, a vial of it in the bar's place.
+  const restoring = playing(a, now, 'restore')[0]
+  const vialCols = Math.max(6, barW - 6)
+  const vialPx = Math.min(vialCols * 7, 224)
+  const ctxFigure =
+    s.ctxPercent === undefined ? null : isDrawn && Svg ? (
+      <Box flexDirection="row" gap={1} alignItems="center">
+        <Box flexShrink={0} width={5} height={3} justifyContent="center" alignItems="center">
+          <Svg
+            source={flaskSvg(s.ctxPercent, restoring?.from !== undefined ? { from: restoring.from } : {})}
+            alt={`${s.ctxPercent}%`}
+            width={36}
+            height={48}
+            isInteractive
+          />
+        </Box>
+        <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+          <Hero value={`${s.ctxPercent}%`} label={`${tok(s.ctxTokens ?? 0)} / ${tok(s.ctxWindow)}`} color={ctxColor} />
+          <Box height={1} width={vialCols} alignItems="center">
+            <Svg source={vialSvg(s.ctxPercent)} alt={`${100 - s.ctxPercent}%`} width={vialPx} height={Math.round(vialPx / 8)} isInteractive />
+          </Box>
+        </Box>
+      </Box>
+    ) : (
+      <>
+        <Hero value={`${s.ctxPercent}%`} label={`${tok(s.ctxTokens ?? 0)} / ${tok(s.ctxWindow)}`} color={ctxColor} />
+        <Meter percent={s.ctxPercent} width={barW} />
+      </>
+    )
+
+  // The prompt cache: a flame, embers in its last minute, frost once cold.
+  const cache = s.cacheWarm === undefined ? 'none' : cacheStateOf(s, now)
+  const isFreezing = playing(a, now, 'freeze').length > 0
+  const cacheWords =
+    cache === 'warm' ? `${d.ctx.warm}${s.cacheTtl ? ` (${s.cacheTtl})` : ''}` : cache === 'fading' ? d.fx.fading : d.ctx.cold
+  const cacheColor = cache === 'warm' ? 'warning' : cache === 'fading' ? 'error' : 'inactive'
+  const cacheRow =
+    cache === 'none' ? null : isDrawn && Svg ? (
+      <Box flexDirection="row" justifyContent="space-between">
+        <Text dimColor wrap="truncate-end">
+          {d.ctx.cache}
+        </Text>
+        <Box flexDirection="row" gap={1} flexShrink={0} alignItems="center">
+          <Box width={2} height={1} justifyContent="center" alignItems="center">
+            <Svg source={cacheSvg(cache, isFreezing)} alt={cacheWords} width={16} height={16} isInteractive />
+          </Box>
+          <Text tabular color={cacheColor}>
+            {cacheWords}
+          </Text>
+        </Box>
+      </Box>
+    ) : (
+      <Row k={d.ctx.cache} v={`${cache === 'warm' ? '🔥' : cache === 'fading' ? '🪵' : '🧊'} ${cacheWords}`} color={cacheColor} />
+    )
+
+  // A costly request: coins spill over the spend's figure.
+  const isSpilling = playing(a, now, 'coins').length > 0
+
   const statsTree = (
     <Box flexDirection="column" gap={1}>
       {langs}
+      {banner}
       <Card icon="💰" title={d.spend.title} accent="claude">
         <Hero value={money(s.costUsd)} label={d.spend.session} color="success" />
+        {isSpilling && isDrawn && Svg ? (
+          <Box position="absolute" top={0} left={2} width={18} height={4}>
+            <Svg source={coinsSvg()} alt="🪙" width={126} height={63} isInteractive />
+          </Box>
+        ) : null}
         {s.lastTurnUsd !== undefined && <Row k={d.spend.lastRequest} v={money(s.lastTurnUsd)} />}
         {s.turns > 0 && <Row k={d.spend.perTurn} v={money(s.costUsd / s.turns)} />}
         <Row k={d.spend.today} v={money(s.today.usd)} />
       </Card>
 
       <Card icon="🧠" title={d.ctx.title} accent={ctxColor}>
-        {s.ctxPercent === undefined ? (
-          <Text dimColor>{d.ctx.noData}</Text>
-        ) : (
-          <>
-            <Hero value={`${s.ctxPercent}%`} label={`${tok(s.ctxTokens ?? 0)} / ${tok(s.ctxWindow)}`} color={ctxColor} />
-            <Meter percent={s.ctxPercent} width={barW} />
-          </>
-        )}
-        {s.cacheWarm !== undefined && (
-          <Row
-            k={d.ctx.cache}
-            v={s.cacheWarm ? `🔥 ${d.ctx.warm}${s.cacheTtl ? ` (${s.cacheTtl})` : ''}` : `🧊 ${d.ctx.cold}`}
-            color={s.cacheWarm ? 'warning' : 'inactive'}
-          />
-        )}
+        {s.ctxPercent === undefined ? <Text dimColor>{d.ctx.noData}</Text> : ctxFigure}
+        {cacheRow}
         <Text dimColor size="caption">
           {d.ctx.tokens}
         </Text>
@@ -464,17 +702,35 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       </Card>
 
       {s.rateLimits.length > 0 && (
-        <Card icon="⏳" title={d.limits.title} accent="warning">
-          {s.rateLimits.map(r => (
-            <Box flexDirection="column">
+        <Card icon="⏳" title={d.limits.title} accent={levelColor(Math.max(...s.rateLimits.map(r => r.percentUsed)))}>
+          {s.rateLimits.map(r => {
+            const line = (
               <Row
                 k={limitName(d, r.kind)}
                 v={`${r.percentUsed}%${r.resetsAt ? ` · ${d.limits.resets} ${hhmm(r.resetsAt)}` : ''}`}
                 color={levelColor(r.percentUsed)}
               />
-              <Meter percent={r.percentUsed} width={barW} />
-            </Box>
-          ))}
+            )
+            if (!isDrawn || !Svg)
+              return (
+                <Box flexDirection="column">
+                  {line}
+                  <Meter percent={r.percentUsed} width={barW} />
+                </Box>
+              )
+            // An hourglass beside each window: the sand below is what is used.
+            return (
+              <Box flexDirection="row" gap={1} alignItems="center">
+                <Box flexShrink={0} width={4} height={2} justifyContent="center" alignItems="center">
+                  <Svg source={hourglassSvg(r.percentUsed)} alt={`${r.percentUsed}%`} width={28} height={28} isInteractive />
+                </Box>
+                <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+                  {line}
+                  <Meter percent={r.percentUsed} width={Math.max(6, barW - 5)} />
+                </Box>
+              </Box>
+            )
+          })}
         </Card>
       )}
 

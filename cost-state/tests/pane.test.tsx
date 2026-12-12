@@ -5,6 +5,7 @@ import { DICTS, LANGS } from '../hooks/i18n'
 import type { Dict } from '../hooks/i18n'
 import { rankIndex, rankMark } from '../hooks/lines'
 import { kindOf, spriteSvg } from '../hooks/sprites'
+import { CHECK_EVERY_MS, compareVersions, PLUGIN_ID, REMOTE_MANIFEST } from '../hooks/update'
 
 const PANE = {
   plugin: 'cost-stats',
@@ -234,7 +235,7 @@ test('the crew wears pixel sprites off the terminal and emoji on it', async ($, 
 type On = Parameters<TestBody>[1]
 
 /** What a guild test may watch: the store's keys, and the titles the pane is opened with. */
-type Watch = { store?: Record<string, unknown>; titles?: (string | undefined)[]; isPaneUp?: boolean }
+type Watch = { store?: Record<string, unknown>; titles?: (string | undefined)[]; isPaneUp?: boolean; periods?: number[] }
 
 /**
  * A quiet session with no agents: the spend and the context come from `usage`; a tool answers
@@ -244,7 +245,7 @@ function guild(
   on: On,
   usage: () => { usd: number; percent: number },
   answer?: (call: Record<string, unknown>) => string | undefined,
-  { store = {}, titles = [], isPaneUp = false }: Watch = {},
+  { store = {}, titles = [], isPaneUp = false, periods = [] }: Watch = {},
 ) {
   on('ui.open', (_, e) => (titles.push((e as { title?: string }).title), { value: { isPlaced: true } }))
   on('ui.panes', () => ({
@@ -253,7 +254,7 @@ function guild(
   on('ui.status', () => ({ value: undefined }))
   clock.t = 1_000_000
   on('clock.now', () => ({ value: clock.t }))
-  on('clock.every', () => ({ value: undefined }))
+  on('clock.every', (_, e) => (periods.push((e as { ms: number }).ms), { value: undefined }))
   on('clock.after', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
   on('store.get', (_, e) => ({ value: store[(e as { key: string }).key] }))
@@ -517,4 +518,173 @@ test('every language has every pool, each as long as the English one', () => {
   expect(DICTS.ru.titles.map(t => t.name)).toEqual(['сударь', 'барон', 'граф', 'герцог', 'ваше величество'])
   expect(EN.titles.map(t => t.name)).toEqual(['sir', 'baron', 'count', 'duke', 'your majesty'])
   expect(EN.ranks).toEqual(['recruit', 'squire', 'knight', 'veteran', 'master', 'legend'])
+})
+
+// ---------- the update button ----------
+
+/** What an update test answers and watches: the versions, the update's run and the timers. */
+type Release = {
+  local: string
+  /** The published version; a string not a manifest, or `undefined` to fail the fetch. */
+  remote?: string
+  /** What `claude plugin update --json` answers; `undefined` to fail to start it. */
+  run?: { exitCode: number; stdout: string; stderr?: string }
+  /** Awaited inside the run, before it answers. */
+  hold?: () => Promise<void>
+  runs: (readonly string[])[]
+  fetched: string[]
+}
+
+function release(on: On, r: Release) {
+  on('fs.read', (_, e) => {
+    const { path } = e as { path: string }
+    if (!path.endsWith('/.claude-plugin/plugin.json')) throw new Error(`unexpected read: ${path}`)
+    return { value: JSON.stringify({ name: 'cost-stats', version: r.local }) }
+  })
+  on('http.fetch', (_, e) => {
+    const { url } = e as { url: string }
+    r.fetched.push(url)
+    if (r.remote === undefined) throw new Error('offline')
+    const text = r.remote.startsWith('{') || r.remote.startsWith('<') ? r.remote : JSON.stringify({ name: 'cost-stats', version: r.remote })
+    return { value: { status: 200, ok: true, headers: {}, text } }
+  })
+  on('process.run', async (_, e) => {
+    const { argv } = e as { argv: readonly string[] }
+    r.runs.push(argv)
+    await r.hold?.()
+    if (!r.run) return { deny: 'spawn claude ENOENT' }
+    return { value: { stderr: '', isStdoutTruncated: false, isStderrTruncated: false, ...r.run } }
+  })
+}
+
+const updated = (from: string, to: string) =>
+  JSON.stringify({ command: 'update', outcome: 'ok', plugin: PLUGIN_ID, updateOutcome: 'updated', oldVersion: from, newVersion: to })
+
+const newRelease = (r: Partial<Release> = {}): Release => ({ local: '0.8.0', runs: [], fetched: [], ...r })
+
+test('versions compare as semver', () => {
+  expect(compareVersions('0.8.0', '0.7.0')).toBe(1)
+  expect(compareVersions('0.10.0', '0.9.9')).toBe(1)
+  expect(compareVersions('1.0.0', '1.0.0')).toBe(0)
+  expect(compareVersions('v1.2.3', '1.2.4')).toBe(-1)
+  expect(compareVersions('1.0.0-beta.1', '1.0.0')).toBe(-1)
+  expect(compareVersions('1.0.0', '1.0.0-rc.1')).toBe(1)
+  expect(Number.isNaN(compareVersions('latest', '1.0.0'))).toBe(true)
+})
+
+test('no newer version, or none to be learnt: the row holds the languages alone', async ($, on) => {
+  const r = newRelease()
+  guild(on, () => ({ usd: 0.5, percent: 10 }))
+  release(on, r)
+  for (const remote of ['0.8.0', '0.7.9', undefined, '<html>rate limited</html>', '{"version":"soon"}']) {
+    r.remote = remote
+    r.fetched = []
+    await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+    expect(r.fetched).toEqual([REMOTE_MANIFEST])
+    for (const surface of ['terminal', 'desktop'] as const) {
+      const ui = await $.ui.mount({ ...PANE, surface })
+      expect(await ui.find({ type: 'Text', text: /⟳|Update/ })).toBeUndefined()
+      expect((await ui.find({ type: 'Text', text: /^EN$/ }))?.text).toBe('EN')
+      expect((await ui.findAll({ type: 'Box' })).some(b => b.props.justifyContent === 'flex-end')).toBe(true)
+      expect((await ui.findAll({ type: 'Box' })).some(b => b.props.justifyContent === 'space-between' && b.props.alignItems === 'flex-start')).toBe(false)
+      await ui.unmount()
+    }
+  }
+})
+
+test('a newer version shows the button; pressing it updates through claude plugin update', async ($, on) => {
+  const r = newRelease({ remote: '0.9.0', run: { exitCode: 0, stdout: `${updated('0.8.0', '0.9.0')}\n` } })
+  guild(on, () => ({ usd: 0.5, percent: 10 }))
+  release(on, r)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    // A newer session's start, as after a restart: the button is back to be pressed.
+    r.local = surface === 'terminal' ? '0.8.0' : '0.8.1'
+    await $.session.start({ cwd: '/', surface, isInteractive: true })
+
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect((await ui.find({ type: 'Text', text: /Update to/ }))?.text).toBe('⟳ Update to 0.9.0')
+    // The languages keep to the right, the button takes the left.
+    expect((await ui.find({ type: 'Text', text: /^EN$/ }))?.text).toBe('EN')
+    expect((await ui.findAll({ type: 'Box' })).some(b => b.props.justifyContent === 'space-between' && b.props.alignItems === 'flex-start')).toBe(true)
+
+    await ui.press({ key: 'update' })
+    expect(r.runs.at(-1)).toEqual(['claude', 'plugin', 'update', PLUGIN_ID, '--json'])
+    expect((await ui.find({ type: 'Text', text: /Updated/ }))?.text).toBe('✓ Updated to 0.9.0')
+    expect((await ui.find({ type: 'Text', text: /reload-plugins/ }))?.text).toBe('Run /reload-plugins or restart the session')
+    // Done is done: no button to press again.
+    expect(await ui.find({ type: 'Text', text: /Update to/ })).toBeUndefined()
+    await ui.unmount()
+  }
+  expect(r.runs).toHaveLength(2)
+
+  // The session now runs the version it updated to: the button is gone.
+  r.local = '0.9.0'
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /⟳|✓ Updated/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the update shows its run while it goes, in each language', async ($, on) => {
+  const r = newRelease({ remote: '0.9.0', run: { exitCode: 0, stdout: updated('0.8.0', '0.9.0') } })
+  // What the pane draws while the update runs, looked at from inside the run.
+  let during: string | undefined
+  r.hold = async () => {
+    const tree = await $.ui.render({ ...PANE, surface: 'terminal' })
+    during = /⟳[^"]*/.exec(JSON.stringify(tree))?.[0]
+  }
+  guild(on, () => ({ usd: 0.5, percent: 10 }), undefined, { store: { lang: 'ru' } })
+  release(on, r)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /⟳/ }))?.text).toBe('⟳ Обновить до 0.9.0')
+  await ui.press({ key: 'update' })
+  expect(during).toBe('⟳ Обновляю…')
+  expect((await ui.find({ type: 'Text', text: /✓/ }))?.text).toBe('✓ Обновлено до 0.9.0')
+  expect((await ui.find({ type: 'Text', text: /reload-plugins/ }))?.text).toBe(DICTS.ru.update.restart)
+  await ui.press({ key: 'lang-uz' })
+  expect((await ui.find({ type: 'Text', text: /✓/ }))?.text).toBe('✓ 0.9.0 ga yangilandi')
+  expect(r.runs).toHaveLength(1)
+  await ui.unmount()
+})
+
+test('a failed update says so, shows the way by hand, and can be tried again', async ($, on) => {
+  const r = newRelease({ remote: '0.9.0', run: { exitCode: 1, stdout: '', stderr: 'Plugin "cost-stats" not found\n' } })
+  guild(on, () => ({ usd: 0.5, percent: 10 }))
+  release(on, r)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'update' })
+  expect((await ui.find({ type: 'Text', text: /⚠/ }))?.text).toBe('⚠ Update failed')
+  expect((await ui.find({ type: 'Text', text: /not found/ }))?.text).toBe('Plugin "cost-stats" not found')
+  expect((await ui.find({ type: 'Text', text: /^Run:/ }))?.text).toBe(`Run: claude plugin update ${PLUGIN_ID}`)
+
+  // Up to date by the marketplace's word, though a newer version is published: not done.
+  r.run = { exitCode: 0, stdout: JSON.stringify({ outcome: 'ok', updateOutcome: 'up_to_date', newVersion: '0.8.0', message: 'cost-stats is already at the latest version (0.8.0).' }) }
+  await ui.press({ key: 'update' })
+  expect((await ui.find({ type: 'Text', text: /already at the latest/ }))?.text).toContain('0.8.0')
+
+  // A claude that cannot start fails the same way.
+  r.run = undefined
+  await ui.press({ key: 'update' })
+  expect((await ui.find({ type: 'Text', text: /ENOENT/ }))?.text).toContain('ENOENT')
+
+  r.run = { exitCode: 0, stdout: updated('0.8.0', '0.9.0') }
+  await ui.press({ key: 'update' })
+  expect((await ui.find({ type: 'Text', text: /✓/ }))?.text).toBe('✓ Updated to 0.9.0')
+  expect(r.runs).toHaveLength(4)
+  await ui.unmount()
+})
+
+test('the published version is looked up at the start and once an hour', async ($, on) => {
+  const r = newRelease({ remote: '0.8.0' })
+  const periods: number[] = []
+  guild(on, () => ({ usd: 0.5, percent: 10 }), undefined, { periods })
+  release(on, r)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect(periods).toContain(CHECK_EVERY_MS)
+  expect(r.fetched.length).toBeGreaterThanOrEqual(1)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /Update to/ })).toBeUndefined()
+  await ui.unmount()
 })

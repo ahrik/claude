@@ -114,6 +114,21 @@ export type Dict = {
     demo: string
     usage: string
   }
+
+  // ---------- the update button ----------
+  /** `{v}` a version, `{cmd}` the command that updates the plugin by hand. */
+  update: {
+    /** The button, shown only when a newer version is published. */
+    button: string
+    running: string
+    done: string
+    /** Under `done`: the new version runs once plugins reload or the session restarts. */
+    restart: string
+    failed: string
+    /** Under `failed`: the way to update by hand. */
+    byHand: string
+    retry: string
+  }
 }
 
 const en: Dict = {
@@ -259,6 +274,15 @@ const en: Dict = {
     notifyOff: 'Alarm notifications off.',
     demo: 'A rehearsal of every alarm, about 30 seconds.',
     usage: 'Usage: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
+  },
+  update: {
+    button: '⟳ Update to {v}',
+    running: '⟳ Updating…',
+    done: '✓ Updated to {v}',
+    restart: 'Run /reload-plugins or restart the session',
+    failed: '⚠ Update failed',
+    byHand: 'Run: {cmd}',
+    retry: 'Try again',
   },
 }
 
@@ -412,6 +436,15 @@ const ru: Dict = {
     demo: 'Репетиция всех тревог, около 30 секунд.',
     usage: 'Использование: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
   },
+  update: {
+    button: '⟳ Обновить до {v}',
+    running: '⟳ Обновляю…',
+    done: '✓ Обновлено до {v}',
+    restart: 'Выполните /reload-plugins или перезапустите сессию',
+    failed: '⚠ Не удалось обновить',
+    byHand: 'Вручную: {cmd}',
+    retry: 'Ещё раз',
+  },
 }
 
 // Uzbek in the Latin script, with the official oʻ and gʻ (U+02BB) and the tutuq belgisi ʼ (U+02BC).
@@ -564,6 +597,15 @@ const uz: Dict = {
     notifyOff: 'Xavf bildirishnomalari oʻchirildi.',
     demo: 'Barcha xavflarning mashqi, taxminan 30 soniya.',
     usage: 'Foydalanish: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
+  },
+  update: {
+    button: '⟳ {v} ga yangilash',
+    running: '⟳ Yangilanmoqda…',
+    done: '✓ {v} ga yangilandi',
+    restart: '/reload-plugins ni bajaring yoki sessiyani qayta ishga tushiring',
+    failed: '⚠ Yangilab boʻlmadi',
+    byHand: 'Qoʻlda: {cmd}',
+    retry: 'Yana urinish',
   },
 }
 

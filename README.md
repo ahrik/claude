@@ -15,6 +15,7 @@ The pane speaks English by default, and Russian or Uzbek at the press of a butto
 **Contents**
 
 - [Install](#install)
+- [Updating](#updating)
 - [The row above the prompt and `/spend`](#the-row-above-the-prompt-and-spend)
 - [The pane, section by section](#the-pane-section-by-section)
   - [Spend](#spend) · [Context](#context) · [Limits](#limits) · [Activity](#activity) · [Skills](#skills) · [All time](#all-time)
@@ -66,6 +67,45 @@ In the Claude desktop app: click **+** next to the prompt box, then **Plugins**,
 
 Needs a recent Claude Code: the mod is a hooks module, which older versions do not load.
 
+## Updating
+
+When a newer version of cost-stats is published, the pane offers it: an **⟳ Update to X.Y.Z** button appears at the
+top left of the pane, on the row of the **EN / RU / UZ** switch. The pictures here show 0.8.0 with 0.9.0 published.
+
+<p align="center">
+  <img src="docs/images/update.png" width="400" alt="The top of the pane: an orange Update to 0.9.0 button on the left, EN RU UZ on the right, the Spend card below">
+</p>
+
+**When it shows.** The pane compares two versions: the one it runs, from its own `.claude-plugin/plugin.json`, and
+the published one, from the same file on the `main` branch of this repository. It looks them up when the session
+starts and once an hour after. The button shows only when the published version is newer (they compare as semantic
+versions, so `0.10.0` is newer than `0.9.0`). If either version cannot be learnt (no network, GitHub answers with an
+error, the file holds no version), the pane shows no button and says nothing. That one file read from GitHub is the
+only thing the pane fetches; it sends nothing.
+
+**What pressing it does.** It runs Claude Code's own command on your machine, the same as typing it in a shell:
+
+```bash
+claude plugin update cost-stats@my-claude-mods
+```
+
+So the update goes through the same marketplace, scope and checks as one you run yourself. The pane uses this command
+because the `/plugin` command is not open to mods.
+
+**What you see then.** The button gives way to the update's state, in the pane's language:
+
+<p align="center">
+  <img src="docs/images/update-states.png" width="820" alt="Three panes: Updating…; Updated to 0.9.0 with Run /reload-plugins or restart the session; Update failed with the reason and the command to run by hand">
+</p>
+
+- **⟳ Updating…** while the command runs. It cannot be pressed again meanwhile.
+- **✓ Updated to X.Y.Z**, and under it *"Run /reload-plugins or restart the session"*: the new version is installed,
+  and the session runs it once plugins reload (`/reload-plugins`) or the session restarts. From then on there is no
+  button, until a still newer version is published.
+- **⚠ Update failed**, the reason on one line, and the command to run by hand, *"Run: claude plugin update
+  cost-stats@my-claude-mods"*. Press **⚠ Update failed** to try again. A command that answers "already at the latest
+  version" while a newer one is published counts as failed too, with that answer as the reason.
+
 ## The row above the prompt and `/spend`
 
 A one-line row sits above the prompt box:
@@ -92,7 +132,8 @@ stays hidden in later sessions too, until you show it again.
 
 <img src="docs/images/pane-overview.png" width="300" align="right" alt="The whole pane: language switch, Spend, Context, Limits, Activity, Skills, All time and the guild">
 
-The pane is a column of cards, top to bottom: the **EN / RU / UZ** language switch, **Spend**, **Context**,
+The pane is a column of cards, top to bottom: the **EN / RU / UZ** language switch (with an
+[Update button](#updating) on its left when a newer version is published), **Spend**, **Context**,
 **Limits**, **Activity**, **Skills**, **All time**, a footnote, and the **Guild** at the bottom.
 
 The guild stays at the bottom of the pane while the cards above it scroll. It takes at most half of the pane's height,
@@ -482,7 +523,7 @@ Xarajatlar), and the guild's words, titles and ranks.
 
 To switch:
 
-- press **EN**, **RU** or **UZ** at the top of the pane (the language in use is bold), or
+- press **EN**, **RU** or **UZ** at the top right of the pane (the language in use is bold), or
 - type `/spend lang en`, `/spend lang ru` or `/spend lang uz` (any case). Anything else after `lang` prints the usage.
 
 The choice is kept: later sessions open in the language you picked last.

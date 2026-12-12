@@ -1,20 +1,36 @@
 # Claude Code mods
 
+A small marketplace of Claude Code mods. It has one plugin so far: **cost-stats**.
+
 ## cost-stats
 
-A side pane for Claude Code that keeps the session's spend and statistics in view (labels are in Russian).
+A side pane for Claude Code that keeps the session's spend and statistics in view: what the session has cost so far,
+how full the context is, how much of your rate limits is gone, what Claude and its helpers have been doing, and what
+you have spent over all sessions. At the bottom of the pane lives the **guild**: Claude and every helper it brings in
+(subagents, teammates, side sessions) drawn as fantasy heroes. They go on quests, gain ranks as they work, and wear
+better armor as their ranks grow.
 
-- **Расходы** — estimated cost of the session, the last request, the average per turn, today and all time (estimate from list prices, not a bill).
-- **Контекст** — how full the context window is, and whether the prompt cache is warm.
-- **Токены** — input, output, cache reads and writes.
-- **Активность** — session length, time Claude spent working, messages, turns and the most used tools.
-- **Скиллы** — skills used this session and in all sessions.
-- **Лимиты** — the 5-hour and 7-day rate-limit windows, on a subscription.
-- **Гильдия** — Claude and every subagent or teammate as a fantasy guild: who is on a quest and what each one is doing. Claude addresses you by a title that rises with the session's spend (сударь → барон → граф → герцог → ваше величество, announced once), each hero earns a rank by its actions (новобранец → … → легенда) and its pixel sprite grows with it (a belt, pauldrons, a cape, an aura, then a legend's golden glow; in the terminal ✦ and 👑 mark a master and a legend), and the status lines speak in each hero's own manner, of mana when the context runs low. A session started from this one in the desktop app (its own session, not a subagent) joins as an envoy (гонец): on its quest while it works, back with news once it ends a turn, out again when sent a message; its own actions and context stay in its session.
+The pane speaks English by default, and Russian or Uzbek at the press of a button.
 
-A row above the prompt shows the cost and a button that shows or hides the pane; `/spend` does the same.
+**Contents**
 
-### Install
+- [Install](#install)
+- [The row above the prompt and `/spend`](#the-row-above-the-prompt-and-spend)
+- [The pane, section by section](#the-pane-section-by-section)
+  - [Spend](#spend) · [Context](#context) · [Limits](#limits) · [Activity](#activity) · [Skills](#skills) · [All time](#all-time)
+- [The guild](#the-guild)
+  - [Who is in it](#who-is-in-it)
+  - [Actions and ranks](#actions-and-ranks)
+  - [Hero states](#hero-states)
+  - [What the heroes say](#what-the-heroes-say)
+  - [Your title](#your-title)
+  - [Mana: when the context runs low](#mana-when-the-context-runs-low)
+  - [Envoys: sessions of their own](#envoys-sessions-of-their-own)
+  - [In the terminal](#in-the-terminal)
+- [Languages](#languages)
+- [What is kept between sessions](#what-is-kept-between-sessions)
+
+## Install
 
 At the prompt of a Claude Code terminal session:
 
@@ -47,3 +63,364 @@ claude plugin install cost-stats@my-claude-mods
 In the Claude desktop app: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `ahrik/claude`, then **Add plugin**.
 
 Needs a recent Claude Code: the mod is a hooks module, which older versions do not load.
+
+## The row above the prompt and `/spend`
+
+A one-line row sits above the prompt box:
+
+```
+💰 Hide spend   $6.84 · context 48%
+```
+
+- **💰 Hide spend / Show spend** is a button: it hides the pane or brings it back.
+- Next to it: the session's cost so far and how full the context is.
+
+The row steps aside while Claude Code shows one of its surveys there. The plugin also posts the same two figures as
+its status, `💰 $6.84 · context 48%`.
+
+**`/spend`** does what the button does: it shows the pane if it is hidden and hides it if it is shown.
+`/spend lang en|ru|uz` switches the language (see [Languages](#languages)).
+
+The pane opens by itself when a session starts. If you hide it (with the button, `/spend`, or the pane's own ✕), it
+stays hidden in later sessions too, until you show it again.
+
+## The pane, section by section
+
+<img src="docs/images/pane-overview.png" width="300" align="right" alt="The whole pane: language switch, Spend, Context, Limits, Activity, Skills, All time and the guild">
+
+The pane is a column of cards, top to bottom: the **EN / RU / UZ** language switch, **Spend**, **Context**,
+**Limits**, **Activity**, **Skills**, **All time**, a footnote, and the **Guild** at the bottom.
+
+The guild stays at the bottom of the pane while the cards above it scroll. It takes at most half of the pane's height,
+so the cards always keep room to show.
+
+Money reads in dollars to the cent (`$6.84`). From $100 up it is whole dollars (`$221`), and a cost above zero but
+under half a cent reads `<$0.01`. Token counts read as `915`, `96.4k` or `1.2M`.
+
+Bars and figures that show how full something is take a color by level, everywhere in the pane:
+
+| Level | Color |
+|---|---|
+| under 50% | green |
+| 50% to 79% | amber |
+| 80% and over | red |
+
+### Spend
+
+The cost of the session, as Claude Code itself works it out for the session from each model's **list prices**.
+It is an estimate, not a bill: what you actually pay depends on your plan (a subscription is a flat fee) and your
+account's terms. The footnote under the cards says so, and adds *"One model has no known price."* when the session
+used a model Claude Code has no price for, so the figure may run low.
+
+| Row | What it is |
+|---|---|
+| **big figure** | The session's cost so far. |
+| **Last request** | What your last prompt cost: the session's cost when Claude finished answering it, minus its cost when you sent it. Shown after the first answer. |
+| **Average per turn** | The session's cost divided by Claude's turns (your prompts that Claude has answered). |
+| **Today** | What all your sessions have spent today, by your computer's calendar date. It starts from zero at midnight. |
+
+"Today" and "All time" only count spend that happens while the plugin runs. When you resume a session, or start the
+plugin in one that already has a cost, the cost it already had is not counted again. After `/clear`, Claude Code
+starts the session's cost from zero, and the plugin counts on from the new figure.
+
+### Context
+
+How full Claude's context window is, as Claude Code reports it.
+
+| Row | What it is |
+|---|---|
+| **big figure** | The share of the context window in use, e.g. `48%`, with `96.4k / 200k` (tokens in use / the window's size) beside it, and a bar. Until Claude's first reply there is no figure yet: *"No data until the first reply"*. |
+| **Prompt cache** | 🔥 **warm** (with how long it stays warm, e.g. `5m`) while Claude Code's prompt cache still holds the conversation, so the next request reads it cheaply. 🧊 **cold** once it has expired, and the next request writes it again at full price. |
+| **tokens this session** | The tokens used by every turn of the session, Claude's and its helpers', in four counts: **In** (input), **Out** (output), **Cache rd** (input read from the prompt cache) and **Cache wr** (input written to the prompt cache). |
+
+The card's frame color follows the context level (green, amber, red).
+
+### Limits
+
+Your rate-limit windows, shown only when Claude Code reports them (when you sign in with a Claude subscription).
+Each window has its share used, the time it resets (in your local time, e.g. `resets 18:00`) and a bar.
+
+| Row | Window |
+|---|---|
+| **5 h** | The 5-hour usage window. |
+| **7 days** | The weekly window. |
+| **budget** | A spend limit, where your account has one. |
+
+### Activity
+
+| Row | What it is |
+|---|---|
+| **big figure** | How long the session has been open. It moves on every 15 seconds. |
+| **Claude worked** | The time Claude spent answering: the sum of all of its turns. |
+| **Messages / turns** | Prompts you sent / turns Claude finished. |
+| **Tool calls** | Every tool call in the session, Claude's and its helpers'. |
+| **›** rows | The three tools called most, with their counts. An MCP tool shows by its own name, without the `mcp__server__` prefix. |
+
+### Skills
+
+The skills used in this session, the most used first (up to five, then `+N more`). Each shows two counts:
+**session / all time**, how many times it ran in this session and in all sessions. With none yet, the card reads
+*"None used this session"*.
+
+### All time
+
+Totals over every session the plugin has seen, kept between sessions.
+
+| Row | What it is |
+|---|---|
+| **Spent** | All the spend counted, at list prices. |
+| **Sessions today / all** | Sessions started today / in all. |
+| **Turns in all** | Claude's turns in all sessions. |
+| **Tool calls in all** | Tool calls in all sessions, helpers' included. |
+| **Output tokens in all** | Output tokens in all sessions, helpers' included. |
+
+<br clear="right">
+
+## The guild
+
+The guild is the pane's bottom card: Claude and every helper working in the session, each as a hero with a pixel
+sprite, a name, a rank, a health bar, a count of actions and a line of what it is doing.
+
+<p align="center">
+  <img src="docs/images/guild.png" width="400" alt="The guild: Claude at work, a legend and a knight on quests, a resting teammate, a veteran back with its result, a fallen recruit">
+</p>
+
+Reading one hero, top row then bottom row:
+
+- **Sprite**: the hero's kind, dressed for its rank and moving to show its state.
+- **Name**: Claude, or the helper's name or task description. A helper's name is bold while it works and dim once it
+  rests or is done; Claude's is always bold.
+- **· rank**: recruit, squire, knight, veteran, master or legend (envoys show *envoy* instead).
+- **Health bar**: the context the hero still has free. It is full when the context is empty and shrinks as it
+  fills, and it takes the level colors: green while under half of the context is used, amber from 50%, red from 80%.
+- **⚡166**: the hero's actions so far (see [Actions and ranks](#actions-and-ranks)).
+- **2m 14s**: how long the hero has been at its current task, shown while it works.
+- **● line**: the dot's color is the hero's state; the words say what it is doing or how it is.
+
+The card's header counts the guild: **⚔ 3 on a quest** is how many heroes are working now (Claude included), and
+**🏆 1** is how many helpers have finished their task.
+
+### Who is in it
+
+| Hero | Who it is | Sprite | Terminal |
+|---|---|---|---|
+| **Claude** | The main conversation, always first. | wizard in the house orange, with a star-topped staff | 🧙 |
+| **Subagents** | Helpers Claude starts with the Agent tool. The kind is picked by the subagent's type: | | |
+| | `Explore` | scout in a green hood, with a spyglass | 🔭 |
+| | `Plan` | navigator in a tricorn, with a map | 🧭 |
+| | `general-purpose` | robot | 🤖 |
+| | `claude` | knight with a sword | 🛡 |
+| | any other type | one of rogue, bard, monk or dragon, picked from the type's name, so the same type always wears the same one | 🥷 🎻 🧘 🐉 |
+| **Teammates** | Agents of an agent team. | green alien with antennae | 👾 |
+| **Envoys** | Sessions of their own, started from this one in the Claude desktop app. See [Envoys](#envoys-sessions-of-their-own). | bard | 🎻 |
+
+Claude is always first. Then come the helpers at work, then the rest, each group in the order it started. Up to eight
+heroes are shown, Claude included (fewer when the pane is short); the others are counted in a last line,
+`+2 in reserve`.
+
+A helper that has finished, failed or been stopped stays on the card for 90 seconds, then leaves it. A resting
+(idle) helper, such as a teammate waiting for work, stays.
+
+### Actions and ranks
+
+**An action is one tool call.** Every time a hero calls a tool (reads a file, runs a command, searches, edits…),
+its ⚡ count goes up by one. Claude's count is its own calls in the main conversation; each helper counts only its
+own calls. The counts belong to the session; a helper's count is kept in the plugin's memory, so it starts over if
+the plugin is reloaded.
+
+Each hero earns a rank by its actions. Every rank keeps what the ranks below it gave and adds one piece to the sprite:
+
+| Rank | From | What it adds to the sprite | Terminal mark |
+|---|---|---|---|
+| **recruit** | 0 actions | Just the hero. | |
+| **squire** | 10 | A leather belt with a gold buckle. | |
+| **knight** | 30 | Steel pauldrons on the shoulders. | |
+| **veteran** | 75 | A crimson cape behind the hero (the dragon's cape is gold, so it does not melt into its red scales). | |
+| **master** | 150 | A soft blue aura behind the hero, slowly breathing. | ✦ |
+| **legend** | 300 | Gold: the pauldrons turn gold, the aura burns gold, and a pulsing gold line traces the hero's outline. | 👑 |
+
+<p align="center">
+  <img src="docs/images/ranks.png" width="660" alt="Six hero kinds by six ranks: each rank adds a belt, pauldrons, a cape, an aura, then gold">
+</p>
+
+The terminal has no sprites, so there a master shows `· master ✦` and a legend `· legend 👑` next to the name.
+
+Envoys have no rank: their work happens in their own session, where this one cannot count it. They show
+`· envoy` and always wear the plain bard.
+
+### Hero states
+
+Every hero is in one of seven states. The state sets the sprite's motion, the dot's color, and (in the terminal) the
+icon and the little race track under the name.
+
+| State | When | Sprite | Dot | Terminal |
+|---|---|---|---|---|
+| **at the start** (pending) | A helper has been started and has not begun yet. | pulses | amber | ⌛ |
+| **at work** (running) | Claude while it answers your prompt; a helper while it works on its task; an envoy while its session works. | bounces, with golden sparks | orange | spinner, a streak running along the track |
+| **waiting** | A helper waiting on something before it can go on. | pulses | amber | ⏳ |
+| **resting** (idle) | Claude between your prompts; a teammate with nothing to do. | breathes slowly; Claude shows a blue `Z` | blue | 💤 |
+| **finished** (completed) | A helper that has done its task; an envoy that is back. | holds a gold star | green | 🏆, a full green track |
+| **fell** (failed) | A helper whose task failed. | greyed and faded, a red ✕ | red | 💥, a track broken by ╳ |
+| **stopped** (killed) | A helper that was stopped. | greyed and faded, a red ✕ | red | ☠, a track broken by ╳ |
+
+The sprites move by themselves (SVG animation). The card itself redraws every 400 ms while anyone works, and goes
+still a moment after everyone stops.
+
+### What the heroes say
+
+Each hero's second row is a line about it.
+
+**While a hero works and is using a tool**, the line says what the tool is doing:
+
+| Tool | Line |
+|---|---|
+| Bash | `⌨` the command's description, or the command |
+| Read | `📖` the file's name |
+| Edit, Write, NotebookEdit | `✏️` the file's name |
+| Grep | `🔎` the pattern |
+| Glob | `🗂` the pattern |
+| WebSearch | `🦅 sends a raven:` the query |
+| WebFetch | `🌐` the URL |
+| Agent (Task) | `📯 hires for the guild:` the task's description |
+| starting a side session | `📜 sends an envoy:` its title |
+| any other tool | `🛠` the tool's name (an MCP tool without its `mcp__server__` prefix) |
+
+**Claude, between tools**, is thinking: *💭 thinking…*, *📜 leafing through the grimoire…*, *🔮 gazing into the
+crystal ball…*, *🧪 brewing a potion…* or *✨ weaving a spell…*.
+
+**Claude, waiting for you**, speaks to you by [your title](#your-title): *"Awaiting your move, baron"*, *"Staff at
+the ready. Command me, count"*, *"Resting by the campfire. Call me, sir"*, and so on.
+
+**A helper between tools** shows its own label, when it has one that says more than its name. Otherwise it speaks
+**in its kind's manner**:
+
+| Kind | At work | Finished |
+|---|---|---|
+| scout | sniffing around · prowling the back alleys | back with a map |
+| navigator | charting a course · reading the stars | course charted |
+| robot | computing… beep · turning its gears | task complete, beep-boop |
+| knight | in the thick of battle · storming the wall | carried the day |
+| alien | studying earthlings · catching a signal | contact established |
+| rogue | sneaking about | loot in the sack |
+| bard | composing a ballad | the ballad is sung |
+| monk | meditating | enlightened |
+| dragon | stoking the flames | treasure under its wing |
+
+In the other states every kind shares the lines: at the start *saddling a horse* or *sharpening a sword*; waiting
+*waiting at the gates*; resting *at the tavern 🍺* or *polishing armor*; fell *fell in battle* or *tripped over a
+bug*; stopped *recalled from the campaign* or *sent home*.
+
+**Which line is picked** is not random: it comes from a seed, so the same line stays on screen while the pane redraws.
+A helper's seed is its id and state, so each helper keeps one line per state and gets a new one when its state
+changes. Claude's seed is the moment of your last prompt, so its line changes with each prompt. The seed picks the same
+place in every language's list, so switching the language keeps the same thought on screen in other words.
+
+### Your title
+
+Claude addresses you by a title that rises with **the session's spend**:
+
+| Title | From the session's spend | Promotion banner |
+|---|---|---|
+| **sir** | $0 | |
+| **baron** | $1 | 🎺 You are made a baron! |
+| **count** | $5 | 🎺 You are raised to the rank of count! |
+| **duke** | $15 | 🎺 Henceforth you are a duke! |
+| **your majesty** | $40 | 👑 Long live the king! Your move, your majesty |
+
+<p align="center">
+  <img src="docs/images/title-promo.png" width="400" alt="Spend at $42.18 and Claude's line: Long live the king! Your move, your majesty">
+</p>
+
+**The promotion is announced once.** When a turn takes the spend past a threshold, Claude's waiting line becomes the
+banner for that title instead of its usual line. It stays there until your next prompt; from then on Claude just uses
+the new title. A session that starts (or resumes) with a cost already past a threshold gets that title quietly, with
+no banner: only a title earned while you watch is celebrated.
+
+The title follows the session, not all time: a new session starts again as *sir*.
+
+### Mana: when the context runs low
+
+A hero's mana is its context. When **80% or more** of a hero's context window is in use:
+
+- its health bar turns red;
+- **Claude, waiting for you**, asks for room instead of its usual line: *"Time to /compact, baron: my mana runs dry"*,
+  *"My head is swimming, baron. The scroll is nearly full"* or *"A couple more spells, baron, and I am spent"*;
+- **Claude, thinking**, is *💭 wringing out the last drops of mana…*;
+- **a resting helper** is *spent, mana at zero*.
+
+<p align="center">
+  <img src="docs/images/context-mana.png" width="400" alt="Context at 86% in red, Claude asking to /compact, a teammate spent with mana at zero">
+</p>
+
+Claude's context is the session's (the same figure as the Context card). A helper's is its own context window. Envoys
+show no health bar: their context lives in their own session.
+
+### Envoys: sessions of their own
+
+In the Claude desktop app, Claude can start a **side session**: a session of its own, with its own transcript, that
+works next to this one and reports back. The guild shows each such session as an **envoy** (a bard), named by the
+session's title.
+
+<p align="center">
+  <img src="docs/images/envoy.png" width="400" alt="Two envoys: one on its errand carrying a dispatch, one back with a dispatch">
+</p>
+
+An envoy's life:
+
+1. **Sent out.** When Claude starts a side session, its line reads *📜 sends an envoy: …* while it does. Once the app
+   answers that the session has started, the envoy joins the guild **at work**: *on a far journey*, *carrying a
+   dispatch* or *toiling in a session of its own*, with a timer since it left. A session Claude only *proposed* (a card
+   you have not pressed yet) sends no one.
+2. **Back with news.** When the side session ends a turn, the app tells this session so, and the envoy comes back
+   **finished** with a gold star: *back with a dispatch* or *at the gates with news*. A session you started yourself
+   from a proposal card joins the guild at this point, the first time this session hears of it. After 90 seconds a
+   returned envoy leaves the card.
+3. **Out again.** When Claude sends the envoy's session a message, the envoy goes back out, at work again, its timer
+   starting over, and it rejoins the card if it had left.
+
+Only the app's own note brings an envoy back: Claude quoting that note, or a tool's output containing it, does not.
+
+An envoy's own actions and context stay in its own session, so it shows no ⚡ count, no rank and no health bar here;
+open that session to see its own pane. Envoys are remembered while the plugin runs: a plugin reload forgets them.
+
+### In the terminal
+
+The terminal has no pixel sprites. There each hero is an emoji (see [Who is in it](#who-is-in-it)) with its rank and
+mark, its ⚡ count and timer and a state icon on the right, and under it a little race track: a streak running along it
+while the hero works, a full green line at the finish, a line broken by ╳ for a fall, dots while it waits. Bars are
+drawn with block characters.
+
+## Languages
+
+The pane speaks **English** by default, and also **Russian** and **Uzbek**. Everything it shows switches: the cards,
+the row above the prompt, the `/spend` command's description and replies, the pane's title (Spend / Расходы /
+Xarajatlar), and the guild's words, titles and ranks.
+
+<p align="center">
+  <img src="docs/images/languages.png" width="820" alt="The same pane in English, Russian and Uzbek, side by side">
+</p>
+
+To switch:
+
+- press **EN**, **RU** or **UZ** at the top of the pane (the language in use is bold), or
+- type `/spend lang en`, `/spend lang ru` or `/spend lang uz` (any case). Anything else after `lang` prints the usage.
+
+The choice is kept: later sessions open in the language you picked last.
+
+| | English | Русский | Oʻzbekcha |
+|---|---|---|---|
+| Titles | sir · baron · count · duke · your majesty | сударь · барон · граф · герцог · ваше величество | janob · baron · graf · gersog · oliy hazratlari |
+| Ranks | recruit · squire · knight · veteran · master · legend | новобранец · оруженосец · рыцарь · ветеран · мастер · легенда | yangi askar · navkar · ritsar · faxriy · usta · afsona |
+| Envoy | envoy | гонец | chopar |
+
+## What is kept between sessions
+
+The plugin keeps a few things in its own local storage in Claude Code, and nothing anywhere else:
+
+- the all-time totals (spend, sessions, turns, tool calls, output tokens) and each day's totals;
+- how many times each skill has run in all sessions;
+- whether you want the pane shown;
+- the language you picked.
+
+Everything else (this session's figures, the guild, actions, ranks, your title) belongs to the session and starts
+over in the next one.

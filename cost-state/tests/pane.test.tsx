@@ -62,7 +62,7 @@ test('the pane shows cost, context and tool counts on every surface', async ($, 
 
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect((await ui.find({ type: 'Text', text: /^\$0\.350$/ }))?.text).toBe('$0.350')
+    expect((await ui.find({ type: 'Text', text: /^\$0\.35$/ }))?.text).toBe('$0.35')
     expect((await ui.find({ type: 'Text', text: /25%/ }))?.text).toContain('25%')
     expect((await ui.find({ type: 'Text', text: /Bash/ }))?.text).toContain('Bash')
     expect((await ui.find({ type: 'Text', text: /^5м$/ }))?.text).toBe('5м')

@@ -266,7 +266,7 @@ export async function renderCrew(
           🎮 ЭКИПАЖ
         </Text>
         <Box flexDirection="row" gap={1} flexShrink={0}>
-          {inPlay > 0 ? <Text color="claude">▶ {inPlay} в деле</Text> : <Text dimColor>💤 привал</Text>}
+          {inPlay > 0 && <Text color="claude">▶ {inPlay} в деле</Text>}
           {done > 0 && <Text color="success">🏆 {done}</Text>}
         </Box>
       </Box>
@@ -285,12 +285,13 @@ export async function renderCrew(
         if (withSprites && Svg) {
           return (
             <Box flexDirection="row" gap={1} marginTop={1}>
-              <Box flexShrink={0} width={4} height={2} justifyContent="center" alignItems="center">
+              {/* Five columns and two rows hold a 30 px sprite on every desktop type size. */}
+              <Box flexShrink={0} width={5} height={2} justifyContent="center" alignItems="center">
                 <Svg
                   source={spriteSvg(hero.type, hero.status, isMain)}
                   alt={`${hero.name}: ${STATUS_WORD[hero.status]}`}
-                  width={36}
-                  height={36}
+                  width={30}
+                  height={30}
                   isInteractive
                 />
               </Box>
@@ -310,10 +311,11 @@ export async function renderCrew(
                     ) : null}
                   </Box>
                 </Box>
+                {/* The dot's color is the status; the words say it, or what the hero is doing. */}
                 <Box flexDirection="row" gap={1}>
                   <Box flexShrink={0}>
                     <Text color={color} size="footnote">
-                      ● {STATUS_WORD[hero.status]}
+                      ●
                     </Text>
                   </Box>
                   <Box flexShrink={1}>

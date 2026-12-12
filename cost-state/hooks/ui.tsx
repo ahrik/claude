@@ -2,8 +2,9 @@ import type { Color, ElementConstructor, EngineInterface, RenderChildren, Render
 
 // ---------- formatting ----------
 
+/** Dollars to the cent everywhere, so figures side by side read alike; a few mills read as under a cent. */
 export const money = (usd: number) =>
-  usd >= 100 ? `$${usd.toFixed(0)}` : usd >= 1 ? `$${usd.toFixed(2)}` : `$${usd.toFixed(3)}`
+  usd >= 100 ? `$${usd.toFixed(0)}` : usd > 0 && usd < 0.005 ? '<$0.01' : `$${usd.toFixed(2)}`
 
 export const tok = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`

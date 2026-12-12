@@ -351,7 +351,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const skills = Object.entries(await read($, skillsUsed)).sort((a, b) => b[1].n - a[1].n)
   const topTools = Object.entries(s.tools)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 6)
+    .slice(0, 3)
   const elapsed = s.startedAt > 0 && s.now > 0 ? s.now - s.startedAt : 0
   const ctxColor = s.ctxPercent === undefined ? 'inactive' : levelColor(s.ctxPercent)
   const Pair = ({ a, b }: { a: [string, string]; b: [string, string] }) => (
@@ -372,7 +372,6 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         {s.lastTurnUsd !== undefined && <Row k="Последний запрос" v={money(s.lastTurnUsd)} />}
         {s.turns > 0 && <Row k="В среднем за ход" v={money(s.costUsd / s.turns)} />}
         <Row k="Сегодня" v={money(s.today.usd)} />
-        <Row k="За всё время" v={money(s.all.usd)} />
       </Card>
 
       <Card icon="🧠" title="Контекст" accent={ctxColor}>
@@ -391,6 +390,11 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
             color={s.cacheWarm ? 'warning' : 'inactive'}
           />
         )}
+        <Text dimColor size="caption">
+          токены за сессию
+        </Text>
+        <Pair a={['Вход', tok(s.tokens.input)]} b={['Выход', tok(s.tokens.output)]} />
+        <Pair a={['Кэш чт.', tok(s.tokens.cacheRead)]} b={['Кэш зап.', tok(s.tokens.cacheWrite)]} />
       </Card>
 
       {s.rateLimits.length > 0 && (
@@ -407,11 +411,6 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           ))}
         </Card>
       )}
-
-      <Card icon="🔤" title="Токены" accent="suggestion">
-        <Pair a={['Вход', tok(s.tokens.input)]} b={['Выход', tok(s.tokens.output)]} />
-        <Pair a={['Кэш чт.', tok(s.tokens.cacheRead)]} b={['Кэш зап.', tok(s.tokens.cacheWrite)]} />
-      </Card>
 
       <Card icon="⚡" title="Активность" accent="autoAccept">
         <Hero value={dur(elapsed)} label="длится сессия" />
@@ -431,15 +430,16 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
             <Text dimColor size="caption">
               сессия / всего
             </Text>
-            {skills.slice(0, 10).map(([name, use]) => (
+            {skills.slice(0, 5).map(([name, use]) => (
               <Row k={`  › ${short(name, inner - 12)}`} v={`${use.n} / ${use.total}`} />
             ))}
-            {skills.length > 10 ? <Text dimColor>+{skills.length - 10} ещё</Text> : null}
+            {skills.length > 5 ? <Text dimColor>+{skills.length - 5} ещё</Text> : null}
           </Box>
         )}
       </Card>
 
       <Card icon="🏛" title="За всё время" accent="permission">
+        <Row k="Потрачено" v={money(s.all.usd)} />
         <Row k="Сессий сегодня / всего" v={`${s.today.sessions} / ${s.all.sessions}`} />
         <Row k="Ходов всего" v={`${s.all.turns}`} />
         <Row k="Инструментов всего" v={`${s.all.toolCalls}`} />

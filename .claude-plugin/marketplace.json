@@ -1,0 +1,12 @@
+{
+  "name": "my-claude-mods",
+  "description": "Personal Claude Code mods",
+  "owner": { "name": "ahrik" },
+  "plugins": [
+    {
+      "name": "cost-stats",
+      "source": "./cost-state",
+      "description": "Панель расходов и статистики сессии Claude Code: стоимость, токены, контекст, инструменты, скиллы, лимиты и агенты"
+    }
+  ]
+}

@@ -2,6 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { AgentInfo, EngineInterface, RenderInput } from 'claude-code'
 
 import type { Crew, Hero, HeroStatus } from '../types'
+import { fill, say, VERB } from './i18n'
+import type { Dict } from './i18n'
 import { heroLine, rankIndex, rankMark, rankOf, thinkLine, titleIndex, waitLine } from './lines'
 import { emojiOf, ENVOY, spriteSvg } from './sprites'
 import { kit, levelColor, short } from './ui'
@@ -27,15 +29,6 @@ const STATUS_ICON: Record<HeroStatus, string> = {
   completed: '🏆',
   failed: '💥',
   killed: '☠',
-}
-const STATUS_WORD: Record<HeroStatus, string> = {
-  pending: 'на старте',
-  running: 'в деле',
-  waiting: 'ждёт',
-  idle: 'отдыхает',
-  completed: 'финишировал',
-  failed: 'упал',
-  killed: 'остановлен',
 }
 const STATUS_COLOR: Record<HeroStatus, string> = {
   pending: 'warning',
@@ -64,19 +57,24 @@ const track = (status: HeroStatus, frame: number, width: number) => {
 const trackColor = (status: HeroStatus) =>
   status === 'completed' ? 'success' : status === 'failed' || status === 'killed' ? 'error' : status === 'running' ? 'claude' : 'inactive'
 
-const dur = (ms: number) => {
+const dur = (ms: number, u: Dict['unit']) => {
   const s = Math.max(0, Math.floor(ms / 1000))
-  if (s < 60) return `${s}с`
+  if (s < 60) return `${s}${u.s}`
   const m = Math.floor(s / 60)
-  return m < 60 ? `${m}м ${s % 60}с` : `${Math.floor(m / 60)}ч ${m % 60}м`
+  return m < 60 ? `${m}${u.m} ${s % 60}${u.s}` : `${Math.floor(m / 60)}${u.h} ${m % 60}${u.m}`
 }
 
 /** The desktop app's tool that starts a session of its own: its heroes are the guild's envoys. */
 const START_SESSION = 'mcp__ccd_session__start_session'
 
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
+
 const base = (p: string) => p.split('/').filter(Boolean).pop() ?? p
 
-/** What a tool call is doing, in a few words. */
+/**
+ * What a tool call is doing, in a few words. Its own words are marks (`VERB`), put in the
+ * pane's language when drawn: the language may change while the tool runs.
+ */
 const describe = (e: Record<string, unknown>) => {
   const tool = String(e.tool ?? '')
   const str = (k: string) => (typeof e[k] === 'string' ? (e[k] as string) : '')
@@ -94,14 +92,14 @@ const describe = (e: Record<string, unknown>) => {
     case 'Glob':
       return `🗂 ${str('pattern')}`
     case 'WebSearch':
-      return `🦅 шлёт ворона: ${str('query')}`
+      return `🦅 ${VERB.raven}: ${str('query')}`
     case 'WebFetch':
       return `🌐 ${str('url')}`
     case 'Agent':
     case 'Task':
-      return `📯 нанимает в гильдию: ${str('description')}`
+      return `📯 ${VERB.hire}: ${str('description')}`
     case START_SESSION:
-      return str('title') ? `📜 отправляет гонца: ${str('title')}` : '📜 отправляет гонца'
+      return str('title') ? `📜 ${VERB.sendEnvoy}: ${str('title')}` : `📜 ${VERB.sendEnvoy}`
     default:
       return `🛠 ${tool.replace(/^mcp__[^_]+(?:_[^_]+)*?__/, '')}`
   }
@@ -119,6 +117,7 @@ const KEEP_FINISHED_MS = 90_000
 // process of its own, so the guild learns of it from what this session reads: the tool's answer
 // when it starts, the app's note when it ends a turn, and a SendMessage that sends it back out.
 
+// An envoy whose name is unknown keeps '' and is drawn as the language's word for envoy.
 type Envoy = { id: string; name: string; status: HeroStatus; startTime: number; endedAt?: number }
 const envoys = new Map<string, Envoy>()
 
@@ -261,7 +260,7 @@ export function crewAnswered($: EngineInterface, e: Record<string, unknown>, ans
     if (e.tool === START_SESSION) {
       const m = STARTED.exec(textOf(answer))
       if (!m?.[2]) return
-      const name = (typeof e.title === 'string' && e.title) || m[1] || 'Гонец'
+      const name = (typeof e.title === 'string' && e.title) || m[1] || ''
       envoys.set(m[2], { id: m[2], name, status: 'running', startTime: now })
     } else if (e.tool === 'SendMessage' && typeof e.to === 'string') {
       const v = envoys.get(e.to)
@@ -284,7 +283,7 @@ export function crewRow($: EngineInterface, content: unknown) {
       // The same note can come by two doors: the first one counts.
       if (v?.status === 'completed') continue
       // One started from a card the person pressed is heard of here first.
-      envoys.set(id, { id, name: v?.name ?? name ?? 'Гонец', status: 'completed', startTime: v?.startTime ?? now, endedAt: now })
+      envoys.set(id, { id, name: v?.name || name || '', status: 'completed', startTime: v?.startTime ?? now, endedAt: now })
     }
     wake($)
   })().catch(() => undefined)
@@ -304,12 +303,13 @@ export async function crewTurnDone($: EngineInterface, agentId?: string) {
 /**
  * The crew section drawn at the bottom of the cost pane: a header, then each hero in a gap
  * and two rows, and the rows it takes. Off the terminal each hero is a pixel sprite in motion
- * beside its rows; the terminal shows its emoji and a little race track. `maxRows`, when
- * given, caps the heroes shown so the section and its frame fit in it.
+ * beside its rows; the terminal shows its emoji and a little race track. Its words are `d`'s.
+ * `maxRows`, when given, caps the heroes shown so the section and its frame fit in it.
  */
 export async function renderCrew(
   $: EngineInterface,
   e: RenderInput,
+  d: Dict,
   cols: number,
   isWorkingNow: boolean,
   maxRows?: number,
@@ -323,12 +323,12 @@ export async function renderCrew(
     name: 'Claude',
     type: 'main',
     status: isWorking ? 'running' : 'idle',
-    doing: isWorking ? (c.main.doing ?? thinkLine(c.main)) : waitLine(c.main),
+    doing: isWorking ? (c.main.doing ?? thinkLine(d, c.main)) : waitLine(d, c.main),
     startTime: c.main.since,
     ctxPercent: c.main.ctxPercent,
     actions: c.main.actions,
   }
-  // Frame 2 + header 1 + the "+N в резерве" row 1; each hero takes 3 (a gap and two rows).
+  // Frame 2 + header 1 + the "+N in reserve" row 1; each hero takes 3 (a gap and two rows).
   const fit = maxRows === undefined ? 8 : Math.floor((maxRows - 4) / 3)
   const heroes = [mainHero, ...c.agents].slice(0, Math.max(1, Math.min(8, fit)))
   const extra = 1 + c.agents.length - heroes.length
@@ -345,21 +345,22 @@ export async function renderCrew(
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between">
         <Text weight="bold" color="claude">
-          🛡 ГИЛЬДИЯ
+          🛡 {d.guild}
         </Text>
         <Box flexDirection="row" gap={1} flexShrink={0}>
-          {inPlay > 0 && <Text color="claude">⚔ {inPlay} на задании</Text>}
+          {inPlay > 0 && <Text color="claude">⚔ {fill(d.onQuest, inPlay)}</Text>}
           {done > 0 && <Text color="success">🏆 {done}</Text>}
         </Box>
       </Box>
       {heroes.map(hero => {
         const isOn = isActive(hero.status)
         const isMain = hero.id === 'main'
-        const elapsed = isOn && hero.startTime > 0 && c.now > 0 ? dur(c.now - hero.startTime) : ''
+        const elapsed = isOn && hero.startTime > 0 && c.now > 0 ? dur(c.now - hero.startTime, d.unit) : ''
         const stats = [hero.actions > 0 ? `⚡${hero.actions}` : '', elapsed].filter(Boolean).join(' ')
-        const doing = isMain ? hero.doing : heroLine(hero)
+        const doing = say(isMain ? hero.doing : heroLine(d, hero), d)
+        const name = hero.name || (hero.type === ENVOY ? capital(d.envoy) : hero.type)
         // An envoy's actions happen in its own session: it is named for its errand, not ranked.
-        const rankName = hero.type === ENVOY ? 'гонец' : rankOf(hero.actions)
+        const rankName = hero.type === ENVOY ? d.envoy : rankOf(d, hero.actions)
         const rank = `· ${rankName}`
         const color = STATUS_COLOR[hero.status]
         const hp =
@@ -374,7 +375,7 @@ export async function renderCrew(
               <Box flexShrink={0} width={5} height={2} justifyContent="center" alignItems="center">
                 <Svg
                   source={spriteSvg(hero.type, hero.status, isMain, rankIndex(hero.actions))}
-                  alt={`${hero.name}, ${rankName}: ${STATUS_WORD[hero.status]}`}
+                  alt={`${name}, ${rankName}: ${d.statusWord[hero.status]}`}
                   width={30}
                   height={30}
                   isInteractive
@@ -386,7 +387,7 @@ export async function renderCrew(
                   <Box flexDirection="row" gap={1} flexShrink={1}>
                     <Box flexShrink={1}>
                       <Text weight={isOn || isMain ? 'bold' : 'regular'} dimColor={!isOn && !isMain} wrap="truncate-end">
-                        {hero.name}
+                        {name}
                       </Text>
                     </Box>
                     <Box flexShrink={4}>
@@ -431,7 +432,7 @@ export async function renderCrew(
               <Box flexDirection="row" gap={1} flexShrink={1}>
                 <Box flexShrink={1}>
                   <Text bold={isOn} dimColor={!isOn && !isMain} wrap="truncate-end">
-                    {emojiOf(hero.type)} {hero.name}
+                    {emojiOf(hero.type)} {name}
                   </Text>
                 </Box>
                 <Box flexShrink={4}>
@@ -459,7 +460,7 @@ export async function renderCrew(
           </Box>
         )
       })}
-      {extra > 0 && <Text dimColor>+{extra} в резерве</Text>}
+      {extra > 0 && <Text dimColor>{fill(d.reserve, extra)}</Text>}
     </Box>
   )
   return { tree, rows }

@@ -169,13 +169,13 @@ export const emojiOf = (type: string) => EMOJI[kindOf(type)] ?? '🤖'
 // ---------- what a rank adds: each step keeps the ones below it ----------
 // Their letters are ones no hero's palette uses.
 
-/** Оруженосец: a leather belt with a gold buckle, between the hands. */
+/** Squire: a leather belt with a gold buckle, between the hands. */
 const BELT = { 11: '...bbbbGGbbbb...' }
 
-/** Рыцарь: steel pauldrons, a pixel wider than the shoulders. */
+/** Knight: steel pauldrons, a pixel wider than the shoulders. */
 const PAULDRONS = { 9: '...PPP....PPP...', 10: '..pPp......pPp..' }
 
-/** Ветеран: a cape behind the hero, seen only where nothing else is. */
+/** Veteran: a cape behind the hero, seen only where nothing else is. */
 const CAPE = {
   11: '.RRRRRRRRRRRRRR.',
   12: '.RRRRRRRRRRRRRR.',
@@ -192,10 +192,10 @@ const RANK_COLORS: Record<string, string> = {
   r: '#7a1a1f',
 }
 
-/** Легенда: the steel turns to gold. */
+/** Legend: the steel turns to gold. */
 const GILDED: Record<string, string> = { P: '#ffe27a', p: '#d4a017' }
 
-/** Мастер: the aura behind the hero; a legend's burns gold, and so does its outline. */
+/** Master: the aura behind the hero; a legend's burns gold, and so does its outline. */
 const AURA = '#7aa2f7'
 const AURA_GOLD = '#ffd84a'
 const GLOW = '#ffc83d'

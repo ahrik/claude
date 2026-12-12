@@ -1,12 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
-import type { SkillUse, Stats, Totals } from '../types'
+import type { Lang, SkillUse, Stats, Totals } from '../types'
 import { crewAnswered, crewPrompt, crewRow, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
+import { asLang, DEFAULT_LANG, DICTS, isLang, LANG_KEY, LANGS } from './i18n'
+import type { Dict } from './i18n'
 import { dur, kit, levelColor, money, short, tok } from './ui'
 
 const PANE = 'cost-stats'
-const TITLE = 'Расходы'
 
 const zeroTotals = (): Totals => ({
   usd: 0,
@@ -42,6 +43,14 @@ const stats = atom({ plugin: 'cost-stats', key: 'stats' } as const, initial, {
   shape: 'stats-1',
 })
 
+// The language the pane speaks; read from $.store when the session starts, set by the control.
+const lang = atom({ plugin: 'cost-stats', key: 'lang' } as const, DEFAULT_LANG)
+
+/** The words of the pane's language now. */
+async function dictNow($: EngineInterface) {
+  return DICTS[asLang(await read($, lang).catch(() => DEFAULT_LANG))]
+}
+
 // ---------- formatting ----------
 
 const dayOf = (ms: number) => {
@@ -58,8 +67,8 @@ const hhmm = (iso?: string) => {
     : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-const limitName = (kind: string) =>
-  kind === 'five_hour' ? '5 ч' : kind === 'seven_day' ? '7 дн' : kind === 'spend_limit' ? 'бюджет' : kind
+const limitName = (d: Dict, kind: string) =>
+  kind === 'five_hour' || kind === 'seven_day' || kind === 'spend_limit' ? d.limit[kind] : kind
 
 // ---------- cross-session totals, kept in $.store ----------
 
@@ -136,7 +145,8 @@ async function measure($: EngineInterface, u: SessionUsage | SessionMeasureInput
 
 async function showStatus($: EngineInterface) {
   const s = await read($, stats)
-  const ctx = s.ctxPercent === undefined ? '' : ` · контекст ${s.ctxPercent}%`
+  const d = await dictNow($)
+  const ctx = s.ctxPercent === undefined ? '' : ` · ${d.context} ${s.ctxPercent}%`
   $.ui.status(`💰 ${money(s.costUsd)}${ctx}`)
 }
 
@@ -166,13 +176,30 @@ const isPaneWanted = atom({ plugin: 'cost-stats', key: 'isPaneWanted' } as const
 async function setPane($: EngineInterface, isOpen: boolean) {
   await update($, isPaneWanted, () => isOpen)
   await $.store.set('isPaneWanted', isOpen)
-  if (isOpen) await $.ui.open({ id: PANE, title: TITLE })
+  if (isOpen) await $.ui.open({ id: PANE, title: (await dictNow($)).title })
   else await $.ui.close({ id: PANE })
 }
 
+const isPaneUp = async ($: EngineInterface) => (await $.ui.panes()).some(pane => pane.id === PANE)
+
 async function togglePane($: EngineInterface) {
-  const isUp = (await $.ui.panes()).some(pane => pane.id === PANE)
-  await setPane($, !isUp)
+  await setPane($, !(await isPaneUp($)))
+}
+
+// ---------- the language, kept across sessions ----------
+
+const registerCommand = ($: EngineInterface, d: Dict) =>
+  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz]' }).catch(() => undefined)
+
+/** Speaks `to` from now on, in this session and the next ones: the pane, its title, the band, `/spend`. */
+async function setLang($: EngineInterface, to: Lang) {
+  await update($, lang, () => to)
+  await $.store.set(LANG_KEY, to)
+  const d = DICTS[to]
+  // An open id retitles the pane; a hidden pane stays hidden.
+  if (await isPaneUp($).catch(() => false)) await $.ui.open({ id: PANE, title: d.title }).catch(() => undefined)
+  await registerCommand($, d)
+  await showStatus($).catch(() => undefined)
 }
 
 // ---------- hooks ----------
@@ -180,12 +207,13 @@ async function togglePane($: EngineInterface) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const ran = await next(e)
+    const spoken = asLang(await $.store.get(LANG_KEY).catch(() => undefined))
+    await update($, lang, () => spoken)
+    const d = DICTS[spoken]
     const wanted = (await $.store.get('isPaneWanted').catch(() => undefined)) !== false
     await update($, isPaneWanted, () => wanted)
-    if (wanted) void $.ui.open({ id: PANE, title: TITLE })
-    await $.command
-      .register({ name: 'spend', description: 'Открыть панель расходов и статистики' })
-      .catch(() => undefined)
+    if (wanted) void $.ui.open({ id: PANE, title: d.title })
+    await registerCommand($, d)
 
     const u = await $.session.usage()
     const s = await read($, stats)
@@ -216,9 +244,17 @@ export const register: Register = on => {
     return ran
   })
 
-  on('command.run', { command: 'spend' }, async $ => {
+  // `/spend` shows or hides the pane; `/spend lang ru` switches its language.
+  on('command.run', { command: 'spend' }, async ($, e) => {
+    const [word, arg] = e.args.trim().toLowerCase().split(/\s+/)
+    if (word === 'lang') {
+      if (!isLang(arg)) return { text: (await dictNow($)).langUsage }
+      await setLang($, arg)
+      return { text: DICTS[arg].langSet }
+    }
     await togglePane($)
-    return { text: (await read($, isPaneWanted)) ? 'Панель расходов открыта.' : 'Панель расходов скрыта.' }
+    const d = await dictNow($)
+    return { text: (await read($, isPaneWanted)) ? d.paneShown : d.paneHidden }
   })
 
   // Bookkeeping hooks never stand in an event's way: if one fails, its `.catch` lets the event
@@ -240,11 +276,12 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const s = await read($, stats)
     const isOpen = await read($, isPaneWanted)
-    const ctx = s.ctxPercent === undefined ? '' : ` · контекст ${s.ctxPercent}%`
+    const d = await dictNow($)
+    const ctx = s.ctxPercent === undefined ? '' : ` · ${d.context} ${s.ctxPercent}%`
     return (
       <Box flexDirection="row" gap={1}>
         <Button key="toggle" plain onPress={() => togglePane($)}>
-          <Text color="claude">💰 {isOpen ? 'Скрыть расходы' : 'Показать расходы'}</Text>
+          <Text color="claude">💰 {isOpen ? d.hideSpend : d.showSpend}</Text>
         </Button>
         <Text dimColor>
           {money(s.costUsd)}
@@ -348,8 +385,11 @@ export const register: Register = on => {
 type Layout = 'scroll' | 'float' | 'flow'
 
 async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
-  const { Box, Text, Card, Hero, Meter, Row, isTerminal } = kit($, e)
+  const { Box, Button, Text, Card, Hero, Meter, Row, isTerminal } = kit($, e)
   const s = await read($, stats)
+  const spoken = asLang(await read($, lang))
+  const d = DICTS[spoken]
+  const u = d.unit
   const cols = Math.max(20, (e.props as { bodyColumns?: number }).bodyColumns ?? e.viewport?.columns ?? 32)
   // Inside a card: its frame and padding take four columns.
   const inner = cols - 4
@@ -359,7 +399,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const bodyRows = scroll?.bodyRows ?? 0
   const isPinned = layout !== 'flow' && bodyRows > 0
   // A pinned crew keeps to half the pane at most, so the stats keep room to show.
-  const crew = await renderCrew($, e, cols, false, isPinned ? Math.floor(bodyRows / 2) : undefined)
+  const crew = await renderCrew($, e, d, cols, false, isPinned ? Math.floor(bodyRows / 2) : undefined)
   const skills = Object.entries(await read($, skillsUsed)).sort((a, b) => b[1].n - a[1].n)
   const topTools = Object.entries(s.tools)
     .sort((a, b) => b[1] - a[1])
@@ -368,27 +408,41 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const ctxColor = s.ctxPercent === undefined ? 'inactive' : levelColor(s.ctxPercent)
   const Pair = ({ a, b }: { a: [string, string]; b: [string, string] }) => (
     <Box flexDirection="row">
-      <Box width="50%" paddingRight={1}>
+      <Box width="50%" flexDirection="column" paddingRight={1}>
         <Row k={a[0]} v={a[1]} />
       </Box>
-      <Box width="50%" paddingLeft={1}>
+      <Box width="50%" flexDirection="column" paddingLeft={1}>
         <Row k={b[0]} v={b[1]} />
       </Box>
     </Box>
   )
 
+  // The language control: the one spoken now stands out, the others are a press away.
+  const langs = (
+    <Box flexDirection="row" justifyContent="flex-end" gap={1}>
+      {LANGS.map(l => (
+        <Button key={`lang-${l}`} label={DICTS[l].name} plain onPress={() => setLang($, l)}>
+          <Text color={l === spoken ? 'claude' : undefined} weight={l === spoken ? 'bold' : 'regular'} dimColor={l !== spoken}>
+            {l.toUpperCase()}
+          </Text>
+        </Button>
+      ))}
+    </Box>
+  )
+
   const statsTree = (
     <Box flexDirection="column" gap={1}>
-      <Card icon="💰" title="Расходы" accent="claude">
-        <Hero value={money(s.costUsd)} label="за сессию" color="success" />
-        {s.lastTurnUsd !== undefined && <Row k="Последний запрос" v={money(s.lastTurnUsd)} />}
-        {s.turns > 0 && <Row k="В среднем за ход" v={money(s.costUsd / s.turns)} />}
-        <Row k="Сегодня" v={money(s.today.usd)} />
+      {langs}
+      <Card icon="💰" title={d.spend.title} accent="claude">
+        <Hero value={money(s.costUsd)} label={d.spend.session} color="success" />
+        {s.lastTurnUsd !== undefined && <Row k={d.spend.lastRequest} v={money(s.lastTurnUsd)} />}
+        {s.turns > 0 && <Row k={d.spend.perTurn} v={money(s.costUsd / s.turns)} />}
+        <Row k={d.spend.today} v={money(s.today.usd)} />
       </Card>
 
-      <Card icon="🧠" title="Контекст" accent={ctxColor}>
+      <Card icon="🧠" title={d.ctx.title} accent={ctxColor}>
         {s.ctxPercent === undefined ? (
-          <Text dimColor>Нет данных до первого ответа</Text>
+          <Text dimColor>{d.ctx.noData}</Text>
         ) : (
           <>
             <Hero value={`${s.ctxPercent}%`} label={`${tok(s.ctxTokens ?? 0)} / ${tok(s.ctxWindow)}`} color={ctxColor} />
@@ -397,25 +451,25 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         )}
         {s.cacheWarm !== undefined && (
           <Row
-            k="Кэш промпта"
-            v={s.cacheWarm ? `🔥 тёплый${s.cacheTtl ? ` (${s.cacheTtl})` : ''}` : '🧊 остыл'}
+            k={d.ctx.cache}
+            v={s.cacheWarm ? `🔥 ${d.ctx.warm}${s.cacheTtl ? ` (${s.cacheTtl})` : ''}` : `🧊 ${d.ctx.cold}`}
             color={s.cacheWarm ? 'warning' : 'inactive'}
           />
         )}
         <Text dimColor size="caption">
-          токены за сессию
+          {d.ctx.tokens}
         </Text>
-        <Pair a={['Вход', tok(s.tokens.input)]} b={['Выход', tok(s.tokens.output)]} />
-        <Pair a={['Кэш чт.', tok(s.tokens.cacheRead)]} b={['Кэш зап.', tok(s.tokens.cacheWrite)]} />
+        <Pair a={[d.ctx.input, tok(s.tokens.input)]} b={[d.ctx.output, tok(s.tokens.output)]} />
+        <Pair a={[d.ctx.cacheRead, tok(s.tokens.cacheRead)]} b={[d.ctx.cacheWrite, tok(s.tokens.cacheWrite)]} />
       </Card>
 
       {s.rateLimits.length > 0 && (
-        <Card icon="⏳" title="Лимиты" accent="warning">
+        <Card icon="⏳" title={d.limits.title} accent="warning">
           {s.rateLimits.map(r => (
             <Box flexDirection="column">
               <Row
-                k={limitName(r.kind)}
-                v={`${r.percentUsed}%${r.resetsAt ? ` · сброс ${hhmm(r.resetsAt)}` : ''}`}
+                k={limitName(d, r.kind)}
+                v={`${r.percentUsed}%${r.resetsAt ? ` · ${d.limits.resets} ${hhmm(r.resetsAt)}` : ''}`}
                 color={levelColor(r.percentUsed)}
               />
               <Meter percent={r.percentUsed} width={barW} />
@@ -424,42 +478,47 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         </Card>
       )}
 
-      <Card icon="⚡" title="Активность" accent="autoAccept">
-        <Hero value={dur(elapsed)} label="длится сессия" />
-        <Row k="Claude работал" v={dur(s.turnMs)} />
-        <Row k="Сообщений / ходов" v={`${s.prompts} / ${s.turns}`} />
-        <Row k="Вызовов инструментов" v={`${s.toolCalls}`} />
+      <Card icon="⚡" title={d.activity.title} accent="autoAccept">
+        <Hero value={dur(elapsed, u)} label={d.activity.session} />
+        <Row k={d.activity.worked} v={dur(s.turnMs, u)} />
+        <Row k={d.activity.messages} v={`${s.prompts} / ${s.turns}`} />
+        <Row k={d.activity.toolCalls} v={`${s.toolCalls}`} />
         {topTools.map(([name, n]) => (
           <Row k={`  › ${short(name.replace(/^mcp__.+?__/, ''), inner - 10)}`} v={`${n}`} />
         ))}
       </Card>
 
-      <Card icon="📜" title="Скиллы" accent="merged">
+      <Card icon="📜" title={d.skills.title} accent="merged">
         {skills.length === 0 ? (
-          <Text dimColor>В этой сессии не вызывались</Text>
+          <Text dimColor>{d.skills.none}</Text>
         ) : (
           <Box flexDirection="column">
             <Text dimColor size="caption">
-              сессия / всего
+              {d.skills.header}
             </Text>
             {skills.slice(0, 5).map(([name, use]) => (
               <Row k={`  › ${short(name, inner - 12)}`} v={`${use.n} / ${use.total}`} />
             ))}
-            {skills.length > 5 ? <Text dimColor>+{skills.length - 5} ещё</Text> : null}
+            {skills.length > 5 ? (
+              <Text dimColor>
+                +{skills.length - 5} {d.skills.more}
+              </Text>
+            ) : null}
           </Box>
         )}
       </Card>
 
-      <Card icon="🏛" title="За всё время" accent="permission">
-        <Row k="Потрачено" v={money(s.all.usd)} />
-        <Row k="Сессий сегодня / всего" v={`${s.today.sessions} / ${s.all.sessions}`} />
-        <Row k="Ходов всего" v={`${s.all.turns}`} />
-        <Row k="Инструментов всего" v={`${s.all.toolCalls}`} />
-        <Row k="Выход токенов всего" v={tok(s.all.outputTokens)} />
+      <Card icon="🏛" title={d.allTime.title} accent="permission">
+        <Row k={d.allTime.spent} v={money(s.all.usd)} />
+        <Row k={d.allTime.sessions} v={`${s.today.sessions} / ${s.all.sessions}`} />
+        <Row k={d.allTime.turns} v={`${s.all.turns}`} />
+        <Row k={d.allTime.tools} v={`${s.all.toolCalls}`} />
+        <Row k={d.allTime.outputTokens} v={tok(s.all.outputTokens)} />
       </Card>
 
       <Text dimColor size="caption">
-        Оценка по прайсу, не счёт.{s.hasUnknownPrice ? ' Есть модель без цены.' : ''}
+        {d.estimate}
+        {s.hasUnknownPrice ? d.unknownPrice : ''}
       </Text>
     </Box>
   )

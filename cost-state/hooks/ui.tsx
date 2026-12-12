@@ -9,12 +9,15 @@ export const money = (usd: number) =>
 export const tok = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`
 
+/** The suffixes of a span's seconds, minutes and hours, in the pane's language. */
+export type Units = { s: string; m: string; h: string }
+
 /** A span in minutes and hours, as the stats show it. */
-export const dur = (ms: number) => {
+export const dur = (ms: number, u: Units) => {
   const m = Math.floor(ms / 60_000)
-  if (m < 1) return `${Math.max(0, Math.floor(ms / 1000))}с`
+  if (m < 1) return `${Math.max(0, Math.floor(ms / 1000))}${u.s}`
   const h = Math.floor(m / 60)
-  return h > 0 ? `${h}ч ${m % 60}м` : `${m}м`
+  return h > 0 ? `${h}${u.h} ${m % 60}${u.m}` : `${m}${u.m}`
 }
 
 export const short = (text: string, n: number) => {
@@ -43,7 +46,7 @@ type Kids = { children?: RenderChildren }
  */
 export function kit($: EngineInterface, e: RenderInput) {
   const els = $.ui.resolve(e)
-  const { Box, Text } = els
+  const { Box, Button, Text } = els
   const Svg = (els as { Svg?: ElementConstructor<SvgProps> }).Svg
   const isTerminal = e.surface === 'terminal'
 
@@ -104,5 +107,5 @@ export function kit($: EngineInterface, e: RenderInput) {
     </Box>
   )
 
-  return { Box, Text, Svg, isTerminal, Meter, Row, Hero, Card }
+  return { Box, Button, Text, Svg, isTerminal, Meter, Row, Hero, Card }
 }

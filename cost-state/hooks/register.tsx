@@ -581,7 +581,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
             <Text color="success" weight="bold" wrap="truncate-end">
               {fill(d.update.done, { v: upd.installed ?? upd.remote ?? '' })}
             </Text>
-            <Text dimColor size="footnote" wrap="truncate-end">
+            <Text dimColor size="footnote">
               {d.update.restart}
             </Text>
           </>
@@ -595,7 +595,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
             <Text dimColor size="footnote" wrap="truncate-end">
               {upd.error ?? ''}
             </Text>
-            <Text dimColor size="footnote" wrap="truncate-end">
+            <Text dimColor size="footnote">
               {fill(d.update.byHand, { cmd: `claude plugin update ${PLUGIN_ID}` })}
             </Text>
           </>

@@ -122,7 +122,7 @@ export type Dict = {
     button: string
     running: string
     done: string
-    /** Under `done`: the new version runs once the session restarts. */
+    /** Under `done`: the new version runs once plugins reload or the session restarts. */
     restart: string
     failed: string
     /** Under `failed`: the way to update by hand. */
@@ -279,7 +279,7 @@ const en: Dict = {
     button: '⟳ Update to {v}',
     running: '⟳ Updating…',
     done: '✓ Updated to {v}',
-    restart: 'Restart the session to use it',
+    restart: 'Run /reload-plugins or restart the session',
     failed: '⚠ Update failed',
     byHand: 'Run: {cmd}',
     retry: 'Try again',
@@ -440,7 +440,7 @@ const ru: Dict = {
     button: '⟳ Обновить до {v}',
     running: '⟳ Обновляю…',
     done: '✓ Обновлено до {v}',
-    restart: 'Перезапустите сессию, чтобы применить',
+    restart: 'Выполните /reload-plugins или перезапустите сессию',
     failed: '⚠ Не удалось обновить',
     byHand: 'Вручную: {cmd}',
     retry: 'Ещё раз',
@@ -602,7 +602,7 @@ const uz: Dict = {
     button: '⟳ {v} ga yangilash',
     running: '⟳ Yangilanmoqda…',
     done: '✓ {v} ga yangilandi',
-    restart: 'Qoʻllash uchun sessiyani qayta ishga tushiring',
+    restart: '/reload-plugins ni bajaring yoki sessiyani qayta ishga tushiring',
     failed: '⚠ Yangilab boʻlmadi',
     byHand: 'Qoʻlda: {cmd}',
     retry: 'Yana urinish',

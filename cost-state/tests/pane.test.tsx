@@ -610,7 +610,7 @@ test('a newer version shows the button; pressing it updates through claude plugi
     await ui.press({ key: 'update' })
     expect(r.runs.at(-1)).toEqual(['claude', 'plugin', 'update', PLUGIN_ID, '--json'])
     expect((await ui.find({ type: 'Text', text: /Updated/ }))?.text).toBe('✓ Updated to 0.9.0')
-    expect((await ui.find({ type: 'Text', text: /Restart/ }))?.text).toBe('Restart the session to use it')
+    expect((await ui.find({ type: 'Text', text: /reload-plugins/ }))?.text).toBe('Run /reload-plugins or restart the session')
     // Done is done: no button to press again.
     expect(await ui.find({ type: 'Text', text: /Update to/ })).toBeUndefined()
     await ui.unmount()
@@ -641,7 +641,7 @@ test('the update shows its run while it goes, in each language', async ($, on) =
   await ui.press({ key: 'update' })
   expect(during).toBe('⟳ Обновляю…')
   expect((await ui.find({ type: 'Text', text: /✓/ }))?.text).toBe('✓ Обновлено до 0.9.0')
-  expect((await ui.find({ type: 'Text', text: /Перезапустите/ }))?.text).toBe(DICTS.ru.update.restart)
+  expect((await ui.find({ type: 'Text', text: /reload-plugins/ }))?.text).toBe(DICTS.ru.update.restart)
   await ui.press({ key: 'lang-uz' })
   expect((await ui.find({ type: 'Text', text: /✓/ }))?.text).toBe('✓ 0.9.0 ga yangilandi')
   expect(r.runs).toHaveLength(1)

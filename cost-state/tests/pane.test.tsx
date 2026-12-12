@@ -218,8 +218,15 @@ test('the crew wears pixel sprites off the terminal and emoji on it', async ($, 
 
 type On = Parameters<TestBody>[1]
 
-/** A quiet session with no agents: the spend and the context come from `usage`. */
-function guild(on: On, usage: () => { usd: number; percent: number }) {
+/**
+ * A quiet session with no agents: the spend and the context come from `usage`; a tool answers
+ * with `answer`'s text where it gives one, else with nothing.
+ */
+function guild(
+  on: On,
+  usage: () => { usd: number; percent: number },
+  answer?: (call: Record<string, unknown>) => string | undefined,
+) {
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.status', () => ({ value: undefined }))
   on('clock.now', () => ({ value: 1_000_000 }))
@@ -234,7 +241,11 @@ function guild(on: On, usage: () => { usd: number; percent: number }) {
   on('session.measure', (_, e) => ({ changed: e.changed }))
   on('agent.list', () => ({ value: [] }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('tool.call', () => ({ result: {} }))
+  on('tool.call', (_, e) => {
+    const text = answer?.(e as unknown as Record<string, unknown>)
+    return { result: text === undefined ? {} : [{ type: 'text', text }] }
+  })
+  on('session.append', (_, e, next) => next(e))
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('turn.complete', () => ({ text: '' }))
 }
@@ -330,4 +341,58 @@ test('with the context near full, Claude speaks of its mana', async ($, on) => {
   const line = (await ui.find({ type: 'Text', text: /барон/ }))?.text
   expect(WAIT_LOW_MANA.map(l => l.replace('{t}', 'барон'))).toContain(line)
   await ui.unmount()
+})
+
+test('a session started from this one joins the guild as an envoy, comes back and goes out again', async ($, on) => {
+  const START = 'mcp__ccd_session__start_session'
+  guild(on, () => ({ usd: 0, percent: 10 }), call =>
+    call.tool !== START
+      ? undefined
+      : call.proposal_id
+        ? 'Started session "Облик по рангу" (session_id: local_e1). It runs on its own; you get a note here when its turn ends.'
+        : 'The user chose "New session" (task_id: task_1). Write its brief now: call start_session once more with proposal_id.',
+  )
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  /** The guild's text as the desktop pane draws it now. */
+  const guildText = async () => {
+    const ui = await $.ui.mount(WIDE)
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text).join(' | ')
+    const sprites = (await ui.findAll({ type: 'Svg' })).length
+    await ui.unmount()
+    return { texts, sprites }
+  }
+
+  // An offer the person has yet to take starts no one.
+  await $.prompt.submit(ask('go'))
+  await $.tool.call({ tool: START, initiation: 'offer', title: 'Облик по рангу' })
+  await $.turn.complete(turn)
+  expect((await guildText()).sprites).toBe(1)
+
+  await $.prompt.submit(ask('start it'))
+  await $.tool.call({ tool: START, proposal_id: 'task_1', prompt: 'do it' })
+  await $.turn.complete(turn)
+  let g = await guildText()
+  expect(g.sprites).toBe(2)
+  expect(g.texts).toContain('Облик по рангу')
+  expect(g.texts).toContain('· гонец')
+  expect(g.texts).toContain('⚔ 1 на задании')
+
+  const note = 'The session "Облик по рангу" you started (local_e1) finished a turn. It reported: "done".'
+  const row = (text: string) => ({ type: 'user' as const, role: 'user' as const, content: [{ type: 'text' as const, text }] })
+  // A quote of the app's note, read back from a tool, brings no one back.
+  await $.session.append({ message: row(note), door: 'tool-result', origin: { kind: 'tool', tool: 'Bash' }, uuid: 'r1' })
+  await $.turn.complete(turn)
+  expect((await guildText()).texts).toContain('⚔ 1 на задании')
+  // The app's own note that it ended a turn brings it back.
+  await $.session.append({ message: row(note), door: 'delivery', origin: { kind: 'task-notification' }, uuid: 'r2' })
+  await $.turn.complete(turn)
+  g = await guildText()
+  expect(g.texts).toContain('🏆 1')
+  expect(g.texts).not.toContain('на задании')
+
+  await $.prompt.submit(ask('one more thing'))
+  await $.tool.call({ tool: 'SendMessage', to: 'local_e1', message: 'и ещё' })
+  await $.turn.complete(turn)
+  g = await guildText()
+  expect(g.texts).toContain('⚔ 1 на задании')
 })

@@ -3,7 +3,7 @@ import type { AgentInfo, EngineInterface, RenderInput } from 'claude-code'
 
 import type { Crew, Hero, HeroStatus } from '../types'
 import { heroLine, rankIndex, rankMark, rankOf, thinkLine, titleIndex, waitLine } from './lines'
-import { emojiOf, spriteSvg } from './sprites'
+import { emojiOf, ENVOY, spriteSvg } from './sprites'
 import { kit, levelColor, short } from './ui'
 
 const initial: Crew = {
@@ -71,6 +71,9 @@ const dur = (ms: number) => {
   return m < 60 ? `${m}м ${s % 60}с` : `${Math.floor(m / 60)}ч ${m % 60}м`
 }
 
+/** The desktop app's tool that starts a session of its own: its heroes are the guild's envoys. */
+const START_SESSION = 'mcp__ccd_session__start_session'
+
 const base = (p: string) => p.split('/').filter(Boolean).pop() ?? p
 
 /** What a tool call is doing, in a few words. */
@@ -97,6 +100,8 @@ const describe = (e: Record<string, unknown>) => {
     case 'Agent':
     case 'Task':
       return `📯 нанимает в гильдию: ${str('description')}`
+    case START_SESSION:
+      return str('title') ? `📜 отправляет гонца: ${str('title')}` : '📜 отправляет гонца'
     default:
       return `🛠 ${tool.replace(/^mcp__[^_]+(?:_[^_]+)*?__/, '')}`
   }
@@ -108,6 +113,27 @@ const doingOf = new Map<string, string>() // agentId -> current tool
 const actionsOf = new Map<string, number>()
 const endedAt = new Map<string, number>()
 const KEEP_FINISHED_MS = 90_000
+
+// ---------- envoys: sessions of their own, started from this one ----------
+// `$.agent.list()` holds this process's loops alone; a session the desktop app starts runs in a
+// process of its own, so the guild learns of it from what this session reads: the tool's answer
+// when it starts, the app's note when it ends a turn, and a SendMessage that sends it back out.
+
+type Envoy = { id: string; name: string; status: HeroStatus; startTime: number; endedAt?: number }
+const envoys = new Map<string, Envoy>()
+
+const STARTED = /Started session "(.*?)" \(session_id: (local_[\w-]+)\)/
+const BACK = /The session "(.*?)" you started \((local_[\w-]+)\) finished a turn/g
+
+/** Every string a value holds, joined: a tool's answer or a row's blocks, whatever their shape. */
+const textOf = (v: unknown): string =>
+  typeof v === 'string'
+    ? v
+    : Array.isArray(v)
+      ? v.map(textOf).join('\n')
+      : v && typeof v === 'object'
+        ? Object.values(v).map(textOf).join('\n')
+        : ''
 
 let ticker: { cancel: () => void } | undefined
 let quietTicks = 0
@@ -138,6 +164,10 @@ async function refresh($: EngineInterface, bumpFrame: boolean) {
       ctxPercent: a.contextWindowSize ? Math.round((a.tokenCount / a.contextWindowSize) * 100) : undefined,
       actions: actionsOf.get(a.id) ?? 0,
     })
+  }
+  for (const v of envoys.values()) {
+    if (!isActive(v.status) && now - (v.endedAt ?? now) > KEEP_FINISHED_MS) continue
+    agents.push({ id: v.id, name: v.name, type: ENVOY, status: v.status, doing: '', startTime: v.startTime, actions: 0 })
   }
   agents.sort((x, y) => Number(isActive(y.status)) - Number(isActive(x.status)) || x.startTime - y.startTime)
 
@@ -220,6 +250,45 @@ export function crewToolDone($: EngineInterface, t: { who?: string; what: string
   )
 }
 
+/**
+ * After a tool answered: a session the desktop app started joins the guild as an envoy, and one
+ * sent a message goes back out. An offer the person has yet to take starts nothing.
+ */
+export function crewAnswered($: EngineInterface, e: Record<string, unknown>, answer: unknown) {
+  void (async () => {
+    const now = await $.clock.now()
+    if (e.tool === START_SESSION) {
+      const m = STARTED.exec(textOf(answer))
+      if (!m?.[2]) return
+      const name = (typeof e.title === 'string' && e.title) || m[1] || 'Гонец'
+      envoys.set(m[2], { id: m[2], name, status: 'running', startTime: now })
+    } else if (e.tool === 'SendMessage' && typeof e.to === 'string') {
+      const v = envoys.get(e.to)
+      if (!v) return
+      envoys.set(v.id, { ...v, status: 'running', startTime: now, endedAt: undefined })
+    } else return
+    wake($)
+  })().catch(() => undefined)
+}
+
+/** A row of the main conversation: the app's note that an envoy ended a turn brings it back. */
+export function crewRow($: EngineInterface, content: unknown) {
+  const text = textOf(content)
+  if (!text.includes('you started (local_')) return
+  void (async () => {
+    const now = await $.clock.now()
+    for (const [, name, id] of text.matchAll(BACK)) {
+      if (!id) continue
+      const v = envoys.get(id)
+      // The same note can come by two doors: the first one counts.
+      if (v?.status === 'completed') continue
+      // One started from a card the person pressed is heard of here first.
+      envoys.set(id, { id, name: v?.name ?? name ?? 'Гонец', status: 'completed', startTime: v?.startTime ?? now, endedAt: now })
+    }
+    wake($)
+  })().catch(() => undefined)
+}
+
 export function crewWake($: EngineInterface) {
   wake($)
 }
@@ -288,7 +357,8 @@ export async function renderCrew(
         const elapsed = isOn && hero.startTime > 0 && c.now > 0 ? dur(c.now - hero.startTime) : ''
         const stats = [hero.actions > 0 ? `⚡${hero.actions}` : '', elapsed].filter(Boolean).join(' ')
         const doing = isMain ? hero.doing : heroLine(hero)
-        const rankName = rankOf(hero.actions)
+        // An envoy's actions happen in its own session: it is named for its errand, not ranked.
+        const rankName = hero.type === ENVOY ? 'гонец' : rankOf(hero.actions)
         const rank = `· ${rankName}`
         const color = STATUS_COLOR[hero.status]
         const hp =

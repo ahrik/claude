@@ -126,6 +126,9 @@ const ART: Record<string, Art> = {
 }
 
 /** Which sprite each agent type wears. */
+/** The type of a hero that is a session of its own, started from this one: a guild envoy. */
+export const ENVOY = 'envoy'
+
 const KIND: Record<string, string> = {
   main: 'wizard',
   Explore: 'scout',
@@ -133,6 +136,7 @@ const KIND: Record<string, string> = {
   'general-purpose': 'robot',
   claude: 'knight',
   teammate: 'alien',
+  [ENVOY]: 'bard',
 }
 const SPARE = ['rogue', 'bard', 'monk', 'dragon']
 

@@ -1,6 +1,6 @@
 {
   "name": "cost-stats",
-  "version": "0.5.1",
-  "description": "Панель расходов и статистики сессии: стоимость, токены, контекст, инструменты, лимиты",
+  "version": "0.6.0",
+  "description": "A side pane of the session's spend and stats: cost, tokens, context, tools, limits, and a fantasy guild of Claude and its helpers. English, Russian or Uzbek",
   "types": "./types/index.d.ts"
 }

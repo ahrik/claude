@@ -6,7 +6,7 @@
     {
       "name": "cost-stats",
       "source": "./cost-state",
-      "description": "Панель расходов и статистики сессии Claude Code: стоимость, токены, контекст, инструменты, скиллы, лимиты и агенты"
+      "description": "A side pane of a Claude Code session's spend and stats: cost, tokens, context, tools, skills, limits and agents. English, Russian or Uzbek"
     }
   ]
 }

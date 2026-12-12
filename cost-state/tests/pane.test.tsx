@@ -165,6 +165,12 @@ test('in a short pane the pinned crew keeps to half its rows, on the terminal an
     expect(await ui.find({ type: 'Text', text: /Second helper/ })).toBeUndefined()
     expect((await ui.find({ type: 'Text', text: /^\+2 в резерве$/ }))?.text).toBe('+2 в резерве')
     expect((await ui.find({ type: 'Text', text: /^Сегодня$/ }))?.text).toBe('Сегодня')
+    if (surface === 'desktop') {
+      // The floating crew is filled opaque, or the stats scrolled under it show through.
+      const floating = (await ui.findAll({ type: 'Box' })).filter(b => b.props.position === 'absolute')
+      expect(floating).toHaveLength(1)
+      expect(floating[0]!.props.backgroundColor).toBe('inverseText')
+    }
     await ui.unmount()
   }
 })

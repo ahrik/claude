@@ -115,6 +115,25 @@ export type Dict = {
     usage: string
   }
 
+  // ---------- the action buttons ----------
+  /** The buttons of the Context card and the switches row; `{e}` an error's words. */
+  act: {
+    compact: string
+    compactFocus: string
+    focusHint: string
+    compacting: string
+    compactQueued: string
+    compactSkipped: string
+    compactFailed: string
+    stop: string
+    clear: string
+    clearConfirm: string
+    clearFailed: string
+    sound: string
+    mascot: string
+    notify: string
+  }
+
   // ---------- the update button ----------
   /** `{v}` a version, `{cmd}` the command that updates the plugin by hand. */
   update: {
@@ -274,6 +293,22 @@ const en: Dict = {
     notifyOff: 'Alarm notifications off.',
     demo: 'A rehearsal of every alarm, about 30 seconds.',
     usage: 'Usage: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
+  },
+  act: {
+    compact: '🗜 Compact',
+    compactFocus: '🎯 Compact with focus',
+    focusHint: 'Type in the prompt box what the summary should keep, then press again.',
+    compacting: '🗜 Compacting the conversation…',
+    compactQueued: '🗜 Will compact as soon as Claude finishes.',
+    compactSkipped: 'Compaction was skipped by another plugin.',
+    compactFailed: 'Could not compact: {e}',
+    stop: '⏹ Stop',
+    clear: '🧹 New conversation',
+    clearConfirm: '🧹 Sure? Press again',
+    clearFailed: 'Could not clear: {e}',
+    sound: '🔊 Sound',
+    mascot: '🐾 Mascot',
+    notify: '🔔 Alerts',
   },
   update: {
     button: '⟳ Update to {v}',
@@ -436,6 +471,22 @@ const ru: Dict = {
     demo: 'Репетиция всех тревог, около 30 секунд.',
     usage: 'Использование: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
   },
+  act: {
+    compact: '🗜 Сжать',
+    compactFocus: '🎯 Сжать с фокусом',
+    focusHint: 'Напишите в поле промпта, что сохранить при сжатии, и нажмите снова.',
+    compacting: '🗜 Сжимаю разговор…',
+    compactQueued: '🗜 Сожму, как только Claude закончит.',
+    compactSkipped: 'Сжатие отменил другой плагин.',
+    compactFailed: 'Не удалось сжать: {e}',
+    stop: '⏹ Стоп',
+    clear: '🧹 Новый разговор',
+    clearConfirm: '🧹 Точно? Нажмите ещё раз',
+    clearFailed: 'Не удалось очистить: {e}',
+    sound: '🔊 Звук',
+    mascot: '🐾 Маскот',
+    notify: '🔔 Уведомления',
+  },
   update: {
     button: '⟳ Обновить до {v}',
     running: '⟳ Обновляю…',
@@ -597,6 +648,22 @@ const uz: Dict = {
     notifyOff: 'Xavf bildirishnomalari oʻchirildi.',
     demo: 'Barcha xavflarning mashqi, taxminan 30 soniya.',
     usage: 'Foydalanish: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
+  },
+  act: {
+    compact: '🗜 Siqish',
+    compactFocus: '🎯 Fokus bilan siqish',
+    focusHint: 'Prompt maydoniga siqishda nima saqlanishini yozing va yana bosing.',
+    compacting: '🗜 Suhbat siqilmoqda…',
+    compactQueued: '🗜 Claude tugatishi bilan siqaman.',
+    compactSkipped: 'Siqishni boshqa plagin bekor qildi.',
+    compactFailed: 'Siqib boʻlmadi: {e}',
+    stop: '⏹ Toʻxtatish',
+    clear: '🧹 Yangi suhbat',
+    clearConfirm: '🧹 Aniqmi? Yana bosing',
+    clearFailed: 'Tozalab boʻlmadi: {e}',
+    sound: '🔊 Ovoz',
+    mascot: '🐾 Maskot',
+    notify: '🔔 Bildirishnomalar',
   },
   update: {
     button: '⟳ {v} ga yangilash',

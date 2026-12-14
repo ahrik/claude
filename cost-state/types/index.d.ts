@@ -122,8 +122,18 @@ export type UpdateState = {
   error?: string
 }
 
+/** What the pane's action buttons hold between presses: the running turn, a compaction waiting on its end, an armed clear. */
+export type Actions = {
+  /** The main loop's running turn, from its `turn.start` to its `turn.complete`. */
+  turnId?: string
+  /** A compaction asked for while a turn ran: done once the turn ends. */
+  pending?: { instructions?: string }
+  /** The first press of "new conversation" arms it; a second within a few seconds runs `/clear`. */
+  isClearArmed: boolean
+}
+
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions> }
   }
 }

@@ -123,7 +123,8 @@ its status, `💰 $6.84 · context 48%`.
 **`/spend`** does what the button does: it shows the pane if it is hidden and hides it if it is shown.
 `/spend lang en|ru|uz` switches the language (see [Languages](#languages)).
 `/spend sound on|off`, `/spend mascot on|off`, `/spend notify on|off` and `/spend demo` set up the
-[alarms](#alarms). Anything else after `/spend` prints the usage.
+[alarms](#alarms); the first three are also switches at the bottom of the pane (**🔊 Sound**, **🐾 Mascot**,
+**🔔 Alerts**, dim and struck through while off). Anything else after `/spend` prints the usage.
 
 The pane opens by itself when a session starts. If you hide it (with the button, `/spend`, or the pane's own ✕), it
 stays hidden in later sessions too, until you show it again.
@@ -179,6 +180,15 @@ How full Claude's context window is, as Claude Code reports it.
 | **tokens this session** | The tokens used by every turn of the session, Claude's and its helpers', in four counts: **In** (input), **Out** (output), **Cache rd** (input read from the prompt cache) and **Cache wr** (input written to the prompt cache). |
 
 The card's frame color follows the context level (green, amber, red).
+
+Under the figure is a row of buttons for what you can do about the context:
+
+| Button | What it does |
+|---|---|
+| **🗜 Compact** | Compacts the conversation, as `/compact` does. Pressed while Claude is answering, it waits and compacts as soon as the turn ends (a toast says so). It is drawn as the main button once the context reaches warn. |
+| **🎯 Compact with focus** | Compacts with what you typed in the prompt box as the summary's focus, as `/compact <text>` does, e.g. *keep the plan and the open tasks*. The box is emptied. With an empty box it only says what to do. |
+| **⏹ Stop** | Stops Claude's current answer. Shown only while Claude is answering. |
+| **🧹 New conversation** | Starts over, as `/clear` does. It cannot be undone, so the first press only asks *Sure? Press again*; a second press within 5 seconds clears, otherwise the button goes back to how it was. |
 
 ### Limits
 
@@ -481,7 +491,7 @@ Besides the levels, a few moments play once:
   calm, amber, then red. A vial of the same mana replaces the context meter.
 - **The hourglass** stands beside each limit row; the sand that has fallen is the share used.
 - **The banner** names the worst alarm of the moment with a pulsing rune. Its **Compact** button compacts the
-  conversation at once, as `/compact` does.
+  conversation, as `/compact` does: at once, or, while Claude is answering, as soon as the turn ends.
 - **The bar line** stays up while a level is critical and goes when it falls; every critical alarm shares the one
   line, as in `⚠ Mana 95% · /compact   ⚠ 5 h limit 93% · resets 18:00`. A notification you have not read yet goes
   with it.
@@ -501,7 +511,7 @@ Toasts, the bar line and notifications work there too.
 - **Sounds** are short 8-bit chimes: a bell at warn, an alarm at critical, and others for a level-up, a title, coins,
   frost and the mana coming back. At most one sound plays every 30 seconds, unless a more urgent one follows (the
   alarm at critical right after the bell at warn). They are **off** by default:
-  `/spend sound on` turns them on.
+  `/spend sound on` or the **🔊 Sound** switch turns them on.
 - **System notifications** come at critical only. `/spend notify off` stops them; the pane, the toasts and the bar
   line stay. They are on by default.
 

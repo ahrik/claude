@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
+import type { EngineInterface, Register, RenderChildren, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
 import type { CardId, Lang, SkillEntry, SkillScope, SkillUse, Stats, TipId, Totals } from '../types'
 import { addFx, checkAlerts, checkTurnCost, hhmm, loadPrefs, noteSurface, playing, readAlerts, readPrefs, setPref } from './alerts'
@@ -7,6 +7,7 @@ import type { Before } from './alerts'
 import { compactNow, compactWithFocus, noteTurnDone, noteTurnStart, pressClear, readActions, stopTurn } from './actions'
 import { crewAnswered, crewPrompt, crewRow, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
 import { loadFolded, readFolded, toggleFold } from './fold'
+import { isDefaultOrder, loadOrder, moveCard, readOrder, resetOrder, toggleOrdering } from './order'
 import { cacheSvg, coinsSvg, CTX_AT, flaskSvg, hourglassSvg, levelOf, levelRank, LIMIT_AT, runeSvg, vialSvg } from './fx'
 import type { Level } from './fx'
 import { moodOf, MASCOT_H, MASCOT_W } from './mascot-art'
@@ -15,7 +16,7 @@ import { GROUPS, isGroupOpen, loadCatalog, readCatalog, runSkill, setSkillOn, to
 import type { Dict } from './i18n'
 import { dur, kit, levelColor, money, short, tok } from './ui'
 import type { Fold } from './ui'
-import { dismissTip, hasMore, LEARN, loadTips, nextTips, noteTipTool, noteTipTurnDone, noteTipTurnStart, pickTips, readTips, resetTipCounts, restoreTips } from './tips'
+import { dismissTip, LEARN, loadTips, nextTips, noteTipTool, noteTipTurnDone, noteTipTurnStart, pickTip, prevTips, readTips, resetTipCounts, restoreTips } from './tips'
 import type { Situation } from './tips'
 import { isNewer, PLUGIN_ID, readUpdate, runUpdate, startUpdateChecks } from './update'
 
@@ -290,7 +291,7 @@ async function togglePane($: EngineInterface) {
 // ---------- the language, kept across sessions ----------
 
 const registerCommand = ($: EngineInterface, d: Dict) =>
-  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | sound|mascot|notify on|off | tips reset | demo]' }).catch(() => undefined)
+  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | sound|mascot|notify on|off | tips reset | order reset | demo]' }).catch(() => undefined)
 
 /** Speaks `to` from now on, in this session and the next ones: the pane, its title, the band, `/spend`. */
 async function setLang($: EngineInterface, to: Lang) {
@@ -334,6 +335,7 @@ export const register: Register = on => {
     await update($, isPaneWanted, () => wanted)
     await loadPrefs($).catch(() => undefined)
     await loadFolded($).catch(() => undefined)
+    await loadOrder($).catch(() => undefined)
     await loadTips($).catch(() => undefined)
     if (wanted) void $.ui.open({ id: PANE, title: d.title })
     await registerCommand($, d)
@@ -377,6 +379,11 @@ export const register: Register = on => {
       if (arg !== 'reset') return { text: d.fx.usage }
       await restoreTips($)
       return { text: d.tips.restored }
+    }
+    if (word === 'order') {
+      if (arg !== 'reset') return { text: d.fx.usage }
+      await resetOrder($)
+      return { text: d.order.resetDone }
     }
     if (word === 'demo') {
       void rehearse($).catch(() => undefined)
@@ -613,6 +620,28 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     onToggle: () => void toggleFold($, id).catch(() => undefined),
   })
 
+  // The cards in the order the person set; while "⇅ Order" is on, ↑ ↓ on each title move it.
+  const ord = await readOrder($)
+  const shownCards = ord.cards.filter(id => id !== 'limits' || s.rateLimits.length > 0)
+  const asideOf = (id: CardId, title: string, own?: RenderChildren): RenderChildren | undefined => {
+    if (!ord.isEditing) return folded[id] ? undefined : own
+    const k = shownCards.indexOf(id)
+    return (
+      <>
+        {k > 0 ? (
+          <Button key={`order-up-${id}`} label={`${d.order.up}: ${title}`} plain onPress={() => void moveCard($, id, -1, shownCards).catch(() => undefined)}>
+            <Text color="claude">↑</Text>
+          </Button>
+        ) : null}
+        {k < shownCards.length - 1 ? (
+          <Button key={`order-down-${id}`} label={`${d.order.down}: ${title}`} plain onPress={() => void moveCard($, id, 1, shownCards).catch(() => undefined)}>
+            <Text color="claude">↓</Text>
+          </Button>
+        ) : null}
+      </>
+    )
+  }
+
   const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all))
 
   // The update button, left of the languages: only while a newer version is published.
@@ -813,6 +842,16 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           </Text>
         </Button>
       ))}
+      <Button key="order-toggle" label={d.order.toggle} plain dimColor={!ord.isEditing} onPress={() => void toggleOrdering($).catch(() => undefined)}>
+        <Text color={ord.isEditing ? 'claude' : undefined} dimColor={!ord.isEditing}>
+          {d.order.toggle}
+        </Text>
+      </Button>
+      {ord.isEditing && !isDefaultOrder(ord.cards) ? (
+        <Button key="order-reset" label={d.order.reset} plain onPress={() => void resetOrder($).catch(() => undefined)}>
+          <Text dimColor>{d.order.reset}</Text>
+        </Button>
+      ) : null}
     </Box>
   )
 
@@ -938,11 +977,11 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   )
 
   // The tips: what to do about what the figures show, with the docs page and the Academy lesson
-  // each comes from. ✕ puts one away for good; "more" turns to the next ones.
+  // each comes from. One at a time: ‹ › in the title turn through all of them; ✕ puts one away for good.
   const tipState = await readTips($)
   const sit: Situation = { stats: s, now, tips: tipState, skillsKnown: cat.skills.length, skillsUsed: skills.length }
-  const shownTips = pickTips(sit)
-  const isLearning = shownTips.length === 1 && LEARN.some(t => t.id === shownTips[0]?.id)
+  const shown = pickTip(sit)
+  const isLearning = shown !== undefined && LEARN.some(t => t.id === shown.tip.id)
   const worstPct = [...s.rateLimits].sort((x, y) => y.percentUsed - x.percentUsed)[0]
   const tipN: Partial<Record<TipId, number>> = {
     heavyStart: tipState.baseCtx ?? 0,
@@ -955,72 +994,77 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     fill(text, { n: tipN[id] ?? s.ctxPercent ?? 0, w: limitName(d, worstPct?.kind ?? ''), usd: money(s.lastTurnUsd ?? 0) })
   const tipLink = (href: string, label: string) =>
     Link ? <Link href={href} label={label} /> : `${label}: ${href}`
+  const tipView = (() => {
+    if (shown === undefined) return <Text dimColor>{d.tips.none}</Text>
+    const { tip } = shown
+    const words = d.tips.items[tip.id]
+    const title = tipText(tip.id, words.title)
+    return (
+      <Box flexDirection="column">
+        {isLearning ? (
+          <Text dimColor size="caption">
+            {`💡 ${d.tips.learn}`}
+          </Text>
+        ) : null}
+        <Box flexDirection="row" justifyContent="space-between" gap={1}>
+          <Box flexShrink={1}>
+            <Text weight="bold">{title}</Text>
+          </Box>
+          <Box flexShrink={0}>
+            <Button key={`tip-dismiss-${tip.id}`} label={`${d.tips.dismiss}: ${title}`} plain onPress={() => void dismissTip($, tip.id).catch(() => undefined)}>
+              <Text dimColor>✕</Text>
+            </Button>
+          </Box>
+        </Box>
+        <Text dimColor>{tipText(tip.id, words.body)}</Text>
+        {tip.doc || tip.lesson ? (
+          <Text size="footnote">
+            {tip.doc ? tipLink(tip.doc, d.tips.doc) : null}
+            {tip.doc && tip.lesson ? '   ' : null}
+            {tip.lesson ? tipLink(tip.lesson, d.tips.lesson) : null}
+          </Text>
+        ) : null}
+      </Box>
+    )
+  })()
   const tipsBody = (
     <Box flexDirection="column" gap={1}>
-      {shownTips.length === 0 ? <Text dimColor>{d.tips.none}</Text> : null}
-      {shownTips.map(tip => {
-        const words = d.tips.items[tip.id]
-        const title = tipText(tip.id, words.title)
-        return (
-          <Box flexDirection="column">
-            {isLearning ? (
-              <Text dimColor size="caption">
-                {`💡 ${d.tips.learn}`}
-              </Text>
-            ) : null}
-            <Box flexDirection="row" justifyContent="space-between" gap={1}>
-              <Box flexShrink={1}>
-                <Text weight="bold">{title}</Text>
-              </Box>
-              <Box flexShrink={0}>
-                <Button key={`tip-dismiss-${tip.id}`} label={`${d.tips.dismiss}: ${title}`} plain onPress={() => void dismissTip($, tip.id).catch(() => undefined)}>
-                  <Text dimColor>✕</Text>
-                </Button>
-              </Box>
-            </Box>
-            <Text dimColor>{tipText(tip.id, words.body)}</Text>
-            {tip.doc || tip.lesson ? (
-              <Text size="footnote">
-                {tip.doc ? tipLink(tip.doc, d.tips.doc) : null}
-                {tip.doc && tip.lesson ? '   ' : null}
-                {tip.lesson ? tipLink(tip.lesson, d.tips.lesson) : null}
-              </Text>
-            ) : null}
-          </Box>
-        )
-      })}
-      {hasMore(sit) || tipState.dismissed.length > 0 ? (
-        <Box flexDirection="row" justifyContent="space-between" gap={1} flexWrap="wrap">
-          {hasMore(sit) ? (
-            <Button key="tips-next" label={d.tips.next} plain onPress={() => void nextTips($).catch(() => undefined)}>
-              <Text color="suggestion">{d.tips.next}</Text>
-            </Button>
-          ) : (
-            <Box />
-          )}
-          {tipState.dismissed.length > 0 ? (
-            <Button key="tips-restore" label={d.tips.restore} plain onPress={() => void restoreTips($).catch(() => undefined)}>
-              <Text dimColor>{`${d.tips.restore} (${tipState.dismissed.length})`}</Text>
-            </Button>
-          ) : null}
+      {tipView}
+      {tipState.dismissed.length > 0 ? (
+        <Box flexDirection="row" justifyContent="flex-end">
+          <Button key="tips-restore" label={d.tips.restore} plain onPress={() => void restoreTips($).catch(() => undefined)}>
+            <Text dimColor>{`${d.tips.restore} (${tipState.dismissed.length})`}</Text>
+          </Button>
         </Box>
       ) : null}
     </Box>
   )
-  const firstTip = shownTips[0]
+  // ‹ 2/9 › at the title's end, while there is another tip to turn to.
+  const tipArrows =
+    shown !== undefined && shown.n > 1 ? (
+      <>
+        <Button key="tips-prev" label={d.tips.prev} plain onPress={() => void prevTips($).catch(() => undefined)}>
+          <Text color="suggestion">‹</Text>
+        </Button>
+        <Text dimColor tabular>{`${shown.i + 1}/${shown.n}`}</Text>
+        <Button key="tips-next" label={d.tips.next} plain onPress={() => void nextTips($).catch(() => undefined)}>
+          <Text color="suggestion">›</Text>
+        </Button>
+      </>
+    ) : undefined
 
   // A costly request: coins spill over the spend's figure.
   const isSpilling = playing(a, now, 'coins').length > 0
 
-  const statsTree = (
-    <Box flexDirection="column" gap={1}>
-      {langs}
-      {banner}
+  // The cards, drawn in the order the person set (see shownCards).
+  const cards: Record<CardId, RenderChildren> = {
+    spend: (
       <Card
         icon="💰"
         title={d.spend.title}
         accent="claude"
         fold={foldOf('spend')}
+        aside={asideOf('spend', d.spend.title)}
         summary={
           <Text tabular wrap="truncate-end">
             <Text weight="bold" color="success">
@@ -1040,12 +1084,14 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         {s.turns > 0 && <Row k={d.spend.perTurn} v={money(s.costUsd / s.turns)} />}
         <Row k={d.spend.today} v={money(s.today.usd)} />
       </Card>
-
+    ),
+    ctx: (
       <Card
         icon="🧠"
         title={d.ctx.title}
         accent={ctxColor}
         fold={foldOf('ctx')}
+        aside={asideOf('ctx', d.ctx.title)}
         summary={
           s.ctxPercent === undefined ? (
             <Text dimColor>—</Text>
@@ -1065,27 +1111,31 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         <Pair a={[d.ctx.input, tok(s.tokens.input)]} b={[d.ctx.output, tok(s.tokens.output)]} />
         <Pair a={[d.ctx.cacheRead, tok(s.tokens.cacheRead)]} b={[d.ctx.cacheWrite, tok(s.tokens.cacheWrite)]} />
       </Card>
-
+    ),
+    tips: (
       <Card
         icon="💡"
         title={d.tips.title}
         accent="suggestion"
         fold={foldOf('tips')}
+        aside={asideOf('tips', d.tips.title, tipArrows)}
         summary={
           <Text dimColor wrap="truncate-end">
-            {firstTip ? short(tipText(firstTip.id, d.tips.items[firstTip.id].title), Math.max(8, inner - 14)) : '—'}
+            {shown ? short(tipText(shown.tip.id, d.tips.items[shown.tip.id].title), Math.max(8, inner - 14)) : '—'}
           </Text>
         }
       >
         {tipsBody}
       </Card>
-
-      {s.rateLimits.length > 0 && (
+    ),
+    limits:
+      s.rateLimits.length === 0 ? null : (
         <Card
           icon="⏳"
           title={d.limits.title}
           accent={levelColor(Math.max(...s.rateLimits.map(r => r.percentUsed)))}
           fold={foldOf('limits')}
+          aside={asideOf('limits', d.limits.title)}
           summary={
             <Text tabular wrap="truncate-end">
               {s.rateLimits.map((r, i) => (
@@ -1123,13 +1173,14 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
             )
           })}
         </Card>
-      )}
-
+      ),
+    activity: (
       <Card
         icon="⚡"
         title={d.activity.title}
         accent="autoAccept"
         fold={foldOf('activity')}
+        aside={asideOf('activity', d.activity.title)}
         summary={
           <Text tabular wrap="truncate-end">
             <Text weight="bold">{dur(elapsed, u)}</Text>
@@ -1145,12 +1196,14 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           <Row k={`  › ${short(name.replace(/^mcp__.+?__/, ''), inner - 10)}`} v={`${n}`} />
         ))}
       </Card>
-
+    ),
+    skills: (
       <Card
         icon="📜"
         title={d.skills.title}
         accent="merged"
         fold={foldOf('skills')}
+        aside={asideOf('skills', d.skills.title)}
         summary={
           <Text tabular dimColor wrap="truncate-end">
             {cat.skills.length > 0 ? <Text color="success">{`● ${tally.on}`}</Text> : null}
@@ -1166,12 +1219,14 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       >
         {skillsBody}
       </Card>
-
+    ),
+    allTime: (
       <Card
         icon="🏛"
         title={d.allTime.title}
         accent="permission"
         fold={foldOf('allTime')}
+        aside={asideOf('allTime', d.allTime.title)}
         summary={
           <Text tabular weight="bold">
             {money(s.all.usd)}
@@ -1184,6 +1239,14 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         <Row k={d.allTime.tools} v={`${s.all.toolCalls}`} />
         <Row k={d.allTime.outputTokens} v={tok(s.all.outputTokens)} />
       </Card>
+    ),
+  }
+
+  const statsTree = (
+    <Box flexDirection="column" gap={1}>
+      {langs}
+      {banner}
+      {shownCards.map(id => cards[id])}
 
       {switchesRow}
 

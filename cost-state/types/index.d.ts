@@ -138,6 +138,14 @@ export type CardId = 'spend' | 'ctx' | 'tips' | 'limits' | 'activity' | 'skills'
 /** The cards folded to their line: kept across sessions. */
 export type Folded = Partial<Record<CardId, true>>
 
+/** The cards in the order the person set them, and whether ↑ ↓ show on their titles now. */
+export type CardOrder = {
+  /** Every card, top first: kept across sessions. */
+  cards: CardId[]
+  /** The "⇅ Order" switch: this session only. */
+  isEditing: boolean
+}
+
 /** Where a skill comes from: this project's `.claude/skills`, the person's `~/.claude/skills`, claude.ai, a plugin. */
 export type SkillScope = 'project' | 'user' | 'synced' | 'plugin'
 
@@ -212,7 +220,7 @@ export type TipsState = {
   baseCtx?: number
   /** The model of the last finished turn. */
   model?: string
-  /** How many times "next" was pressed: which tips of the list show. */
+  /** How far ‹ › turned the ring of tips, forward or back: which one shows. */
   page: number
   /** Tips put away with ✕: kept across sessions. */
   dismissed: TipId[]
@@ -220,6 +228,6 @@ export type TipsState = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; catalog: Shaped<Catalog>; tips: Shaped<TipsState> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; order: Shaped<CardOrder>; catalog: Shaped<Catalog>; tips: Shaped<TipsState> }
   }
 }

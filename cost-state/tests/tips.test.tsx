@@ -3,7 +3,7 @@ import type { TestBody } from 'claude-code/testing'
 
 import type { Stats, TipsState } from '../types'
 import { DICTS, LANGS } from '../hooks/i18n'
-import { ALL_TIPS, hasMore, LEARN, pickTips, TIPS } from '../hooks/tips'
+import { ALL_TIPS, LEARN, pickTip, tipRing, TIPS } from '../hooks/tips'
 import type { Situation } from '../hooks/tips'
 
 type On = Parameters<TestBody>[1]
@@ -62,7 +62,10 @@ const sit = (s: Partial<Stats> = {}, t: Partial<TipsState> = {}, more: Partial<S
   ...more,
 })
 
-const ids = (x: Situation) => pickTips(x).map(t => t.id)
+/** The situational tips that apply, in the ring's order. */
+const ids = (x: Situation) => tipRing(x).filter(t => TIPS.includes(t)).map(t => t.id)
+
+const LEARN_IDS = LEARN.map(t => t.id)
 
 test('each rule speaks in its situation, and only there', () => {
   expect(ids(sit({ ctxPercent: 62 }))).toEqual(['ctxNotice'])
@@ -86,23 +89,34 @@ test('each rule speaks in its situation, and only there', () => {
   expect(ids(sit({ all: { ...totals, sessions: 2 } }))).toContain('newcomer')
 })
 
-test('the weightier tips come first, three at most, and "more" turns through the rest', () => {
+test('the ring: the tips that apply, weightiest first, then the learning ones; ‹ › turn it both ways', () => {
   const busy = sit({ ctxPercent: 85, cacheWarm: true, cacheExpiresAt: 1_060_000, rateLimits: [{ kind: 'five_hour', percentUsed: 70 }] }, { reads: 30, mcp: 25 })
-  expect(ids(busy)).toEqual(['ctxRewind', 'cacheFading', 'limitHalf'])
-  expect(hasMore(busy)).toBe(true)
-  const next = { ...busy, tips: { ...busy.tips, page: 1 } }
-  expect(ids(next)).toEqual(['manyReads', 'mcpHeavy', 'ctxRewind'])
+  const ring = tipRing(busy).map(t => t.id)
+  expect(ring.slice(0, 5)).toEqual(['ctxRewind', 'cacheFading', 'limitHalf', 'manyReads', 'mcpHeavy'])
+  expect(ring.slice(5).sort()).toEqual([...LEARN_IDS].sort())
+  const at = (page: number) => pickTip({ ...busy, tips: { ...busy.tips, page } })
+  expect(at(0)).toMatchObject({ i: 0, n: ring.length })
+  expect(at(0)?.tip.id).toBe('ctxRewind')
+  expect(at(1)?.tip.id).toBe('cacheFading')
+  // Back from the first is the last; past the last is the first again.
+  expect(at(-1)?.tip.id).toBe(ring[ring.length - 1])
+  expect(at(-1)?.i).toBe(ring.length - 1)
+  expect(at(ring.length)?.tip.id).toBe('ctxRewind')
+  expect(at(-ring.length - 1)?.tip.id).toBe(ring[ring.length - 1])
   // A tip put away is left out.
-  expect(ids({ ...busy, tips: { ...busy.tips, dismissed: ['cacheFading'] } })).toEqual(['ctxRewind', 'limitHalf', 'manyReads'])
+  expect(tipRing({ ...busy, tips: { ...busy.tips, dismissed: ['cacheFading'] } }).map(t => t.id)).not.toContain('cacheFading')
 })
 
-test('with nothing to say, one learning tip shows, another each session; none once all are put away', () => {
-  const a = pickTips(sit({ all: { ...totals, sessions: 10 } }))
-  const b = pickTips(sit({ all: { ...totals, sessions: 11 } }))
-  expect(a).toHaveLength(1)
-  expect(LEARN.map(t => t.id)).toContain(a[0]?.id)
-  expect(b[0]?.id).not.toBe(a[0]?.id)
-  expect(pickTips(sit({}, { dismissed: LEARN.map(t => t.id) }))).toEqual([])
+test('with nothing to say, a learning tip shows first, another each session; none once all are put away', () => {
+  const a = pickTip(sit({ all: { ...totals, sessions: 10 } }))
+  const b = pickTip(sit({ all: { ...totals, sessions: 11 } }))
+  expect(a?.n).toBe(LEARN.length)
+  expect(LEARN_IDS).toContain(a?.tip.id)
+  expect(b?.tip.id).not.toBe(a?.tip.id)
+  expect(pickTip(sit({}, { dismissed: LEARN_IDS }))).toBeUndefined()
+  // Every learning tip is a press of › away.
+  const seen = new Set(LEARN.map((_, page) => pickTip(sit({ all: { ...totals, sessions: 10 } }, { page }))?.tip.id))
+  expect(seen.size).toBe(LEARN.length)
 })
 
 test('every tip links to an official page, and every language words every tip', () => {
@@ -206,5 +220,32 @@ test('folded, the card keeps the first tip on its line; in Russian it speaks Rus
   expect((await ui.find({ type: 'Button', key: 'fold-tips' }))?.props.label).toBe(`${DICTS.ru.fold.expand} ${DICTS.ru.tips.title}`)
   expect((await ui.find({ type: 'Text', text: /^Контекст 62%/ }))?.text).toBeDefined()
   expect(await ui.find({ type: 'Link' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('‹ › in the title turn through the tips one at a time, with where the card is in them', async ($, on) => {
+  world(on, { percent: 62 })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  expect((await ui.find({ type: 'Button', key: 'tips-next' }))?.props.label).toBe(EN.next)
+  expect((await ui.find({ type: 'Button', key: 'tips-prev' }))?.props.label).toBe(EN.prev)
+  const counter = async () => (await ui.find({ type: 'Text', text: /^\d+\/\d+$/ }))?.text
+  const first = await counter()
+  expect(first).toMatch(/^1\/\d+$/)
+  const n = Number(first?.split('/')[1])
+  expect(n).toBeGreaterThan(1)
+  expect((await ui.find({ type: 'Text', text: /new task or same one/ }))?.text).toBeDefined()
+  // One tip at a time: a single ✕.
+  expect((await ui.findAll({ type: 'Button' })).filter(b => b.key?.startsWith('tip-dismiss-'))).toHaveLength(1)
+
+  await ui.press({ key: 'tips-next' })
+  expect(await counter()).toBe(`2/${n}`)
+  expect(await ui.find({ type: 'Text', text: /new task or same one/ })).toBeUndefined()
+  await ui.press({ key: 'tips-prev' })
+  await ui.press({ key: 'tips-prev' })
+  expect(await counter()).toBe(`${n}/${n}`)
+  await ui.press({ key: 'tips-next' })
+  expect(await counter()).toBe(`1/${n}`)
+  expect((await ui.find({ type: 'Text', text: /new task or same one/ }))?.text).toBeDefined()
   await ui.unmount()
 })

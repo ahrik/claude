@@ -7,7 +7,8 @@ import type { Mood } from './mascot-art'
 /**
  * The mascot beside the prompt, a `Client` with a frame clock of its own: the hooks module
  * hands it a mood and the context's level, and it plays that mood's frames. It holds still
- * under reduced motion and rests while the window is out of focus.
+ * under reduced motion and rests while the window is out of focus. Its cells are drawn at the
+ * smallest text size, so it stays small in the apps; the terminal has one size.
  */
 
 export type MascotProps = { mood: Mood; level: Level }
@@ -37,7 +38,7 @@ const Mascot: ClientModule<MascotProps, State> = (props, surface) => {
       {rows.map(runs => (
         <Box flexDirection="row">
           {runs.map(r => (
-            <Text color={r.fg} backgroundColor={r.bg}>
+            <Text size="caption" color={r.fg} backgroundColor={r.bg}>
               {r.text}
             </Text>
           ))}

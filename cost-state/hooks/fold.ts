@@ -8,7 +8,7 @@ import type { CardId, Folded } from '../types'
  * or unfolds it; the choice is kept in `$.store`, so every session after opens the same way.
  */
 
-export const CARD_IDS = ['spend', 'ctx', 'limits', 'activity', 'skills', 'allTime'] as const satisfies readonly CardId[]
+export const CARD_IDS = ['spend', 'ctx', 'tips', 'limits', 'activity', 'skills', 'allTime'] as const satisfies readonly CardId[]
 
 const folded = atom({ plugin: 'cost-stats', key: 'folded' } as const, {} as Folded, { shape: 'folded-1' })
 

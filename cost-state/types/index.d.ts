@@ -133,7 +133,7 @@ export type Actions = {
 }
 
 /** The pane's cards, each of which folds to one line. */
-export type CardId = 'spend' | 'ctx' | 'limits' | 'activity' | 'skills' | 'allTime'
+export type CardId = 'spend' | 'ctx' | 'tips' | 'limits' | 'activity' | 'skills' | 'allTime'
 
 /** The cards folded to their line: kept across sessions. */
 export type Folded = Partial<Record<CardId, true>>
@@ -173,8 +173,53 @@ export type Catalog = {
   open: Record<string, boolean>
 }
 
+/**
+ * A tip of the Tips card. The situational ones show while their situation lasts; the `learn*`
+ * ones take turns when nothing in the session calls for a tip.
+ */
+export type TipId =
+  | 'ctxNotice'
+  | 'ctxRewind'
+  | 'cacheFading'
+  | 'cacheCold'
+  | 'costlyTurn'
+  | 'manyEdits'
+  | 'manyReads'
+  | 'heavyStart'
+  | 'mcpHeavy'
+  | 'limitHalf'
+  | 'modelFit'
+  | 'longSession'
+  | 'noSkillsUsed'
+  | 'newcomer'
+  | 'learnClaudeMd'
+  | 'learnHooks'
+  | 'learnPermissions'
+  | 'learnPlugins'
+  | 'learnVerify'
+
+/** What the Tips card counts in this conversation, and the tips the person put away for good. */
+export type TipsState = {
+  /** Read, Grep and Glob calls of the main loop, its helpers' left out. */
+  reads: number
+  /** Calls of an MCP server's tools, helpers' included. */
+  mcp: number
+  /** Edit, Write and NotebookEdit calls of the main loop's running turn. */
+  edits: number
+  /** The same, in the main loop's last finished turn. */
+  lastEdits?: number
+  /** How full the context was after the conversation's first reply: what it starts with. */
+  baseCtx?: number
+  /** The model of the last finished turn. */
+  model?: string
+  /** How many times "next" was pressed: which tips of the list show. */
+  page: number
+  /** Tips put away with ✕: kept across sessions. */
+  dismissed: TipId[]
+}
+
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; catalog: Shaped<Catalog> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; catalog: Shaped<Catalog>; tips: Shaped<TipsState> }
   }
 }

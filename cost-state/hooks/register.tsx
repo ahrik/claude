@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
-import type { CardId, Lang, SkillEntry, SkillScope, SkillUse, Stats, Totals } from '../types'
+import type { CardId, Lang, SkillEntry, SkillScope, SkillUse, Stats, TipId, Totals } from '../types'
 import { addFx, checkAlerts, checkTurnCost, hhmm, loadPrefs, noteSurface, playing, readAlerts, readPrefs, setPref } from './alerts'
 import type { Before } from './alerts'
 import { compactNow, compactWithFocus, noteTurnDone, noteTurnStart, pressClear, readActions, stopTurn } from './actions'
@@ -15,6 +15,8 @@ import { GROUPS, isGroupOpen, loadCatalog, readCatalog, runSkill, setSkillOn, to
 import type { Dict } from './i18n'
 import { dur, kit, levelColor, money, short, tok } from './ui'
 import type { Fold } from './ui'
+import { dismissTip, hasMore, LEARN, loadTips, nextTips, noteTipTool, noteTipTurnDone, noteTipTurnStart, pickTips, readTips, resetTipCounts, restoreTips } from './tips'
+import type { Situation } from './tips'
 import { isNewer, PLUGIN_ID, readUpdate, runUpdate, startUpdateChecks } from './update'
 
 const PANE = 'cost-stats'
@@ -288,7 +290,7 @@ async function togglePane($: EngineInterface) {
 // ---------- the language, kept across sessions ----------
 
 const registerCommand = ($: EngineInterface, d: Dict) =>
-  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | sound|mascot|notify on|off | demo]' }).catch(() => undefined)
+  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | sound|mascot|notify on|off | tips reset | demo]' }).catch(() => undefined)
 
 /** Speaks `to` from now on, in this session and the next ones: the pane, its title, the band, `/spend`. */
 async function setLang($: EngineInterface, to: Lang) {
@@ -332,6 +334,7 @@ export const register: Register = on => {
     await update($, isPaneWanted, () => wanted)
     await loadPrefs($).catch(() => undefined)
     await loadFolded($).catch(() => undefined)
+    await loadTips($).catch(() => undefined)
     if (wanted) void $.ui.open({ id: PANE, title: d.title })
     await registerCommand($, d)
 
@@ -369,6 +372,11 @@ export const register: Register = on => {
       if (arg !== 'on' && arg !== 'off') return { text: d.fx.usage }
       await setPref($, SWITCH[word], arg === 'on')
       return { text: d.fx[`${word}${arg === 'on' ? 'On' : 'Off'}`] }
+    }
+    if (word === 'tips') {
+      if (arg !== 'reset') return { text: d.fx.usage }
+      await restoreTips($)
+      return { text: d.tips.restored }
     }
     if (word === 'demo') {
       void rehearse($).catch(() => undefined)
@@ -446,6 +454,7 @@ export const register: Register = on => {
     }))
       .then(() => bump($, { toolCalls: 1 }))
       .catch(() => undefined)
+    void noteTipTool($, e.tool, (e as { agentId?: string }).agentId).catch(() => undefined)
     const t = crewTool($, e as unknown as Record<string, unknown> & { agentId?: string })
     const ran = await next(e)
     crewToolDone($, t)
@@ -471,6 +480,7 @@ export const register: Register = on => {
   // for it: its figures start from nothing, so they are loaded again, the totals with them.
   on('session.load', async ($, e, next) => {
     const ran = await next(e)
+    if (!ran.skip) await resetTipCounts($).catch(() => undefined)
     if (!ran.skip) await bindSession($).catch(() => undefined)
     if (!ran.skip) void loadCatalog($).catch(() => undefined)
     return ran
@@ -479,6 +489,7 @@ export const register: Register = on => {
   // The main loop's turn: the stop button shows while it runs.
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) await noteTurnStart($, e.turnId).catch(() => undefined)
+    if (e.agentId === undefined) await noteTipTurnStart($).catch(() => undefined)
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -508,6 +519,8 @@ export const register: Register = on => {
       await measure($, fresh)
       await update($, stats, s => ({ ...s, lastTurnUsd: Math.max(0, s.costUsd - s.turnStartUsd) }))
       await checkTurnCost($, await read($, stats)).catch(() => undefined)
+      const model = await $.session.model().catch(() => undefined)
+      await noteTipTurnDone($, (await read($, stats)).ctxPercent, model).catch(() => undefined)
     }
     return ran
   })
@@ -551,7 +564,7 @@ export const register: Register = on => {
 type Layout = 'scroll' | 'float' | 'flow'
 
 async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
-  const { Box, Button, Text, Svg, Card, Hero, Meter, Row, isTerminal } = kit($, e)
+  const { Box, Button, Text, Svg, Link, Card, Hero, Meter, Row, isTerminal } = kit($, e)
   const s = await read($, stats)
   const a = await readAlerts($)
   const act = await readActions($)
@@ -924,6 +937,78 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     </Box>
   )
 
+  // The tips: what to do about what the figures show, with the docs page and the Academy lesson
+  // each comes from. ✕ puts one away for good; "more" turns to the next ones.
+  const tipState = await readTips($)
+  const sit: Situation = { stats: s, now, tips: tipState, skillsKnown: cat.skills.length, skillsUsed: skills.length }
+  const shownTips = pickTips(sit)
+  const isLearning = shownTips.length === 1 && LEARN.some(t => t.id === shownTips[0]?.id)
+  const worstPct = [...s.rateLimits].sort((x, y) => y.percentUsed - x.percentUsed)[0]
+  const tipN: Partial<Record<TipId, number>> = {
+    heavyStart: tipState.baseCtx ?? 0,
+    manyEdits: tipState.lastEdits ?? 0,
+    manyReads: tipState.reads,
+    mcpHeavy: tipState.mcp,
+    limitHalf: worstPct?.percentUsed ?? 0,
+  }
+  const tipText = (id: TipId, text: string) =>
+    fill(text, { n: tipN[id] ?? s.ctxPercent ?? 0, w: limitName(d, worstPct?.kind ?? ''), usd: money(s.lastTurnUsd ?? 0) })
+  const tipLink = (href: string, label: string) =>
+    Link ? <Link href={href} label={label} /> : `${label}: ${href}`
+  const tipsBody = (
+    <Box flexDirection="column" gap={1}>
+      {shownTips.length === 0 ? <Text dimColor>{d.tips.none}</Text> : null}
+      {shownTips.map(tip => {
+        const words = d.tips.items[tip.id]
+        const title = tipText(tip.id, words.title)
+        return (
+          <Box flexDirection="column">
+            {isLearning ? (
+              <Text dimColor size="caption">
+                {`💡 ${d.tips.learn}`}
+              </Text>
+            ) : null}
+            <Box flexDirection="row" justifyContent="space-between" gap={1}>
+              <Box flexShrink={1}>
+                <Text weight="bold">{title}</Text>
+              </Box>
+              <Box flexShrink={0}>
+                <Button key={`tip-dismiss-${tip.id}`} label={`${d.tips.dismiss}: ${title}`} plain onPress={() => void dismissTip($, tip.id).catch(() => undefined)}>
+                  <Text dimColor>✕</Text>
+                </Button>
+              </Box>
+            </Box>
+            <Text dimColor>{tipText(tip.id, words.body)}</Text>
+            {tip.doc || tip.lesson ? (
+              <Text size="footnote">
+                {tip.doc ? tipLink(tip.doc, d.tips.doc) : null}
+                {tip.doc && tip.lesson ? '   ' : null}
+                {tip.lesson ? tipLink(tip.lesson, d.tips.lesson) : null}
+              </Text>
+            ) : null}
+          </Box>
+        )
+      })}
+      {hasMore(sit) || tipState.dismissed.length > 0 ? (
+        <Box flexDirection="row" justifyContent="space-between" gap={1} flexWrap="wrap">
+          {hasMore(sit) ? (
+            <Button key="tips-next" label={d.tips.next} plain onPress={() => void nextTips($).catch(() => undefined)}>
+              <Text color="suggestion">{d.tips.next}</Text>
+            </Button>
+          ) : (
+            <Box />
+          )}
+          {tipState.dismissed.length > 0 ? (
+            <Button key="tips-restore" label={d.tips.restore} plain onPress={() => void restoreTips($).catch(() => undefined)}>
+              <Text dimColor>{`${d.tips.restore} (${tipState.dismissed.length})`}</Text>
+            </Button>
+          ) : null}
+        </Box>
+      ) : null}
+    </Box>
+  )
+  const firstTip = shownTips[0]
+
   // A costly request: coins spill over the spend's figure.
   const isSpilling = playing(a, now, 'coins').length > 0
 
@@ -979,6 +1064,20 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         </Text>
         <Pair a={[d.ctx.input, tok(s.tokens.input)]} b={[d.ctx.output, tok(s.tokens.output)]} />
         <Pair a={[d.ctx.cacheRead, tok(s.tokens.cacheRead)]} b={[d.ctx.cacheWrite, tok(s.tokens.cacheWrite)]} />
+      </Card>
+
+      <Card
+        icon="💡"
+        title={d.tips.title}
+        accent="suggestion"
+        fold={foldOf('tips')}
+        summary={
+          <Text dimColor wrap="truncate-end">
+            {firstTip ? short(tipText(firstTip.id, d.tips.items[firstTip.id].title), Math.max(8, inner - 14)) : '—'}
+          </Text>
+        }
+      >
+        {tipsBody}
       </Card>
 
       {s.rateLimits.length > 0 && (

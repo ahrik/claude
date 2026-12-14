@@ -4,6 +4,7 @@ import type { EngineInterface, Register, RenderInput, SessionUsage, SessionMeasu
 import type { Lang, SkillUse, Stats, Totals } from '../types'
 import { addFx, checkAlerts, checkTurnCost, hhmm, loadPrefs, noteSurface, playing, readAlerts, readPrefs, setPref } from './alerts'
 import type { Before } from './alerts'
+import { compactNow, compactWithFocus, noteTurnDone, noteTurnStart, pressClear, readActions, stopTurn } from './actions'
 import { crewAnswered, crewPrompt, crewRow, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
 import { cacheSvg, coinsSvg, CTX_AT, flaskSvg, hourglassSvg, levelOf, levelRank, LIMIT_AT, runeSvg, vialSvg } from './fx'
 import type { Level } from './fx'
@@ -297,6 +298,24 @@ async function setLang($: EngineInterface, to: Lang) {
   await showStatus($).catch(() => undefined)
 }
 
+/** Counts the session once and loads its figures: at its start, and after a /clear or a resume swaps it. */
+async function bindSession($: EngineInterface) {
+  const u = await $.session.usage()
+  const s = await read($, stats)
+  // On a fresh session (or a resumed one) the existing cost is not new spend.
+  if (!s.isSessionCounted) {
+    await update($, stats, x => ({
+      ...x,
+      countedUsd: u.cost?.usd ?? 0,
+      turnStartUsd: u.cost?.usd ?? 0,
+      isSessionCounted: true,
+    }))
+    await bump($, { sessions: 1 })
+  }
+  await loadTotals($)
+  await measure($, u)
+}
+
 // ---------- hooks ----------
 
 export const register: Register = on => {
@@ -312,20 +331,7 @@ export const register: Register = on => {
     if (wanted) void $.ui.open({ id: PANE, title: d.title })
     await registerCommand($, d)
 
-    const u = await $.session.usage()
-    const s = await read($, stats)
-    // On a fresh session (or a resumed one) the existing cost is not new spend.
-    if (!s.isSessionCounted) {
-      await update($, stats, x => ({
-        ...x,
-        countedUsd: u.cost?.usd ?? 0,
-        turnStartUsd: u.cost?.usd ?? 0,
-        isSessionCounted: true,
-      }))
-      await bump($, { sessions: 1 })
-    }
-    await loadTotals($)
-    await measure($, u)
+    await bindSession($)
     await crewStart($)
     // A newer published version shows a button in the pane; the look never holds up the start.
     startUpdateChecks($)
@@ -455,8 +461,24 @@ export const register: Register = on => {
     return ran
   }).catch(($, e, next) => next(e))
 
+  // A /clear, a resume, a branch or a rewind binds another session, and no session.start fires
+  // for it: its figures start from nothing, so they are loaded again, the totals with them.
+  on('session.load', async ($, e, next) => {
+    const ran = await next(e)
+    if (!ran.skip) await bindSession($).catch(() => undefined)
+    return ran
+  }).catch(($, e, next) => next(e))
+
+  // The main loop's turn: the stop button shows while it runs.
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) await noteTurnStart($, e.turnId).catch(() => undefined)
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
   on('turn.complete', async ($, e, next) => {
     const ran = await next(e)
+    // A compaction asked for during the turn runs now; never holds up the turn's end.
+    if (!e.agentId) void dictNow($).then(d => noteTurnDone($, d)).catch(() => undefined)
     await crewTurnDone($, e.agentId).catch(() => undefined)
     const u = e.usage
     const isMain = !e.agentId
@@ -525,6 +547,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const { Box, Button, Text, Svg, Card, Hero, Meter, Row, isTerminal } = kit($, e)
   const s = await read($, stats)
   const a = await readAlerts($)
+  const act = await readActions($)
+  const p = await readPrefs($)
   const now = await $.clock.now().catch(() => s.now)
   const isDrawn = !isTerminal && Svg !== undefined
   const spoken = asLang(await read($, lang))
@@ -666,7 +690,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         </Box>
         {ctxAlarm ? (
           <Box flexShrink={0}>
-            <Button key="compact" label={d.fx.compact} onPress={() => void $.session.compact().catch(() => undefined)} />
+            <Button key="compact" label={d.fx.compact} onPress={() => void compactNow($, d).catch(() => undefined)} />
           </Box>
         ) : null}
       </Box>
@@ -727,6 +751,41 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       <Row k={d.ctx.cache} v={`${cache === 'warm' ? '🔥' : cache === 'fading' ? '🪵' : '🧊'} ${cacheWords}`} color={cacheColor} />
     )
 
+  // What the person can do about the context: compact (now, or after the turn), compact with the
+  // prompt box's draft as the focus, stop the running turn, start a new conversation.
+  const actionsRow = (
+    <Box flexDirection="row" gap={1} flexWrap="wrap">
+      <Button key="act-compact" label={d.act.compact} variant={levelRank(a.ctx) >= 2 ? 'primary' : undefined} onPress={() => void compactNow($, d).catch(() => undefined)} />
+      <Button key="act-compact-focus" label={d.act.compactFocus} onPress={() => void compactWithFocus($, d).catch(() => undefined)} />
+      {act.turnId !== undefined ? <Button key="act-stop" label={d.act.stop} onPress={() => void stopTurn($).catch(() => undefined)} /> : null}
+      <Button
+        key="act-clear"
+        label={act.isClearArmed ? d.act.clearConfirm : d.act.clear}
+        variant={act.isClearArmed ? 'primary' : undefined}
+        dimColor={!act.isClearArmed}
+        onPress={() => void pressClear($, d).catch(() => undefined)}
+      />
+    </Box>
+  )
+
+  // The alarms' switches: sound, the mascot, the notifications; dim when off.
+  const SWITCHES = [
+    ['isSoundOn', d.act.sound],
+    ['isMascotOn', d.act.mascot],
+    ['isNotifyOn', d.act.notify],
+  ] as const
+  const switchesRow = (
+    <Box flexDirection="row" gap={2} flexWrap="wrap">
+      {SWITCHES.map(([key, label]) => (
+        <Button key={`switch-${key}`} label={label} plain dimColor={!p[key]} onPress={() => void setPref($, key, !p[key]).catch(() => undefined)}>
+          <Text dimColor={!p[key]} strikethrough={!p[key]}>
+            {label}
+          </Text>
+        </Button>
+      ))}
+    </Box>
+  )
+
   // A costly request: coins spill over the spend's figure.
   const isSpilling = playing(a, now, 'coins').length > 0
 
@@ -748,6 +807,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
 
       <Card icon="🧠" title={d.ctx.title} accent={ctxColor}>
         {s.ctxPercent === undefined ? <Text dimColor>{d.ctx.noData}</Text> : ctxFigure}
+        {actionsRow}
         {cacheRow}
         <Text dimColor size="caption">
           {d.ctx.tokens}
@@ -826,6 +886,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         <Row k={d.allTime.tools} v={`${s.all.toolCalls}`} />
         <Row k={d.allTime.outputTokens} v={tok(s.all.outputTokens)} />
       </Card>
+
+      {switchesRow}
 
       <Text dimColor size="caption">
         {d.estimate}

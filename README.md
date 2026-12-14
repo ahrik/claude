@@ -224,7 +224,7 @@ Totals over every session the plugin has seen, kept between sessions.
 | Row | What it is |
 |---|---|
 | **Spent** | All the spend counted, at list prices. |
-| **Sessions today / all** | Sessions started today / in all. |
+| **Sessions today / all** | Sessions started today / in all. A `/clear` (or the **New conversation** button) starts a new one. |
 | **Turns in all** | Claude's turns in all sessions. |
 | **Tool calls in all** | Tool calls in all sessions, helpers' included. |
 | **Output tokens in all** | Output tokens in all sessions, helpers' included. |

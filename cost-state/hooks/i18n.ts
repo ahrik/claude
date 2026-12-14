@@ -55,6 +55,8 @@ export type Dict = {
   activity: { title: string; session: string; worked: string; messages: string; toolCalls: string }
   skills: { title: string; none: string; header: string; more: string }
   allTime: { title: string; spent: string; sessions: string; turns: string; tools: string; outputTokens: string }
+  /** A card's title folds it to one line or opens it again: the press's name, before the title. */
+  fold: { collapse: string; expand: string }
   estimate: string
   unknownPrice: string
 
@@ -189,6 +191,7 @@ const en: Dict = {
     tools: 'Tool calls in all',
     outputTokens: 'Output tokens in all',
   },
+  fold: { collapse: 'Collapse', expand: 'Expand' },
   estimate: 'An estimate from list prices, not a bill.',
   unknownPrice: ' One model has no known price.',
 
@@ -366,6 +369,7 @@ const ru: Dict = {
     tools: 'Инструментов всего',
     outputTokens: 'Выход токенов всего',
   },
+  fold: { collapse: 'Свернуть', expand: 'Развернуть' },
   estimate: 'Оценка по прайсу, не счёт.',
   unknownPrice: ' Есть модель без цены.',
 
@@ -544,6 +548,7 @@ const uz: Dict = {
     tools: 'Jami asbob chaqiruvlari',
     outputTokens: 'Jami chiqish tokenlari',
   },
+  fold: { collapse: 'Yigʻish', expand: 'Yoyish' },
   estimate: 'Narxlar boʻyicha taxmin, hisob emas.',
   unknownPrice: ' Narxi nomaʼlum model bor.',
 

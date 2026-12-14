@@ -137,6 +137,19 @@ The pane is a column of cards, top to bottom: the **EN / RU / UZ** language swit
 [Update button](#updating) on its left when a newer version is published), **Spend**, **Context**,
 **Limits**, **Activity**, **Skills**, **All time**, a footnote, and the **Guild** at the bottom.
 
+**Folding a card.** A press on a card's title (▾ 💰 Spend) folds the card to that one line, with the few figures that
+matter most beside the title; another press (▸) opens it again. Which cards are folded is kept across sessions: every
+chat after opens the pane the same way.
+
+| Card | Its line when folded |
+|---|---|
+| Spend | the session's cost · today's |
+| Context | how full it is · the cache's 🔥 / 🪵 / 🧊 |
+| Limits | each window with its share used |
+| Activity | the session's time · 🔧 tool calls |
+| Skills | the most used skill and its count, +N more |
+| All time | everything spent |
+
 The guild stays at the bottom of the pane while the cards above it scroll. It takes at most half of the pane's height,
 so the cards always keep room to show.
 

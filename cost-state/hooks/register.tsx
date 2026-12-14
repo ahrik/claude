@@ -1,17 +1,19 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
-import type { Lang, SkillUse, Stats, Totals } from '../types'
+import type { CardId, Lang, SkillUse, Stats, Totals } from '../types'
 import { addFx, checkAlerts, checkTurnCost, hhmm, loadPrefs, noteSurface, playing, readAlerts, readPrefs, setPref } from './alerts'
 import type { Before } from './alerts'
 import { compactNow, compactWithFocus, noteTurnDone, noteTurnStart, pressClear, readActions, stopTurn } from './actions'
 import { crewAnswered, crewPrompt, crewRow, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
+import { loadFolded, readFolded, toggleFold } from './fold'
 import { cacheSvg, coinsSvg, CTX_AT, flaskSvg, hourglassSvg, levelOf, levelRank, LIMIT_AT, runeSvg, vialSvg } from './fx'
 import type { Level } from './fx'
 import { moodOf, MASCOT_H, MASCOT_W } from './mascot-art'
 import { asLang, DEFAULT_LANG, DICTS, isLang, LANG_KEY, LANGS } from './i18n'
 import type { Dict } from './i18n'
 import { dur, kit, levelColor, money, short, tok } from './ui'
+import type { Fold } from './ui'
 import { isNewer, PLUGIN_ID, readUpdate, runUpdate, startUpdateChecks } from './update'
 
 const PANE = 'cost-stats'
@@ -328,6 +330,7 @@ export const register: Register = on => {
     const wanted = (await $.store.get('isPaneWanted').catch(() => undefined)) !== false
     await update($, isPaneWanted, () => wanted)
     await loadPrefs($).catch(() => undefined)
+    await loadFolded($).catch(() => undefined)
     if (wanted) void $.ui.open({ id: PANE, title: d.title })
     await registerCommand($, d)
 
@@ -567,6 +570,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   // A pinned crew keeps to half the pane at most, so the stats keep room to show.
   const crew = await renderCrew($, e, d, cols, false, isPinned ? Math.floor(bodyRows / 2) : undefined)
   const skills = Object.entries(await read($, skillsUsed)).sort((a, b) => b[1].n - a[1].n)
+  const topSkill = skills[0]
   const topTools = Object.entries(s.tools)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
@@ -582,6 +586,15 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       </Box>
     </Box>
   )
+
+  // A card folded by a press on its title stays folded in the sessions after.
+  const folded = await readFolded($)
+  const foldOf = (id: CardId): Fold => ({
+    id,
+    isFolded: folded[id] === true,
+    label: folded[id] ? d.fold.expand : d.fold.collapse,
+    onToggle: () => void toggleFold($, id).catch(() => undefined),
+  })
 
   const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all))
 
@@ -793,7 +806,22 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     <Box flexDirection="column" gap={1}>
       {langs}
       {banner}
-      <Card icon="💰" title={d.spend.title} accent="claude">
+      <Card
+        icon="💰"
+        title={d.spend.title}
+        accent="claude"
+        fold={foldOf('spend')}
+        summary={
+          <>
+            <Text tabular weight="bold" color="success">
+              {money(s.costUsd)}
+            </Text>
+            <Text dimColor tabular wrap="truncate-end">
+              {` · ${d.spend.today.toLowerCase()} ${money(s.today.usd)}`}
+            </Text>
+          </>
+        }
+      >
         <Hero value={money(s.costUsd)} label={d.spend.session} color="success" />
         {isSpilling && isDrawn && Svg ? (
           <Box position="absolute" top={0} left={2} width={18} height={4}>
@@ -805,7 +833,21 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         <Row k={d.spend.today} v={money(s.today.usd)} />
       </Card>
 
-      <Card icon="🧠" title={d.ctx.title} accent={ctxColor}>
+      <Card
+        icon="🧠"
+        title={d.ctx.title}
+        accent={ctxColor}
+        fold={foldOf('ctx')}
+        summary={
+          s.ctxPercent === undefined ? (
+            <Text dimColor>—</Text>
+          ) : (
+            <Text tabular weight="bold" color={ctxColor}>
+              {`${s.ctxPercent}%${cache === 'none' ? '' : ` · ${cache === 'warm' ? '🔥' : cache === 'fading' ? '🪵' : '🧊'}`}`}
+            </Text>
+          )
+        }
+      >
         {s.ctxPercent === undefined ? <Text dimColor>{d.ctx.noData}</Text> : ctxFigure}
         {actionsRow}
         {cacheRow}
@@ -817,7 +859,19 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       </Card>
 
       {s.rateLimits.length > 0 && (
-        <Card icon="⏳" title={d.limits.title} accent={levelColor(Math.max(...s.rateLimits.map(r => r.percentUsed)))}>
+        <Card
+          icon="⏳"
+          title={d.limits.title}
+          accent={levelColor(Math.max(...s.rateLimits.map(r => r.percentUsed)))}
+          fold={foldOf('limits')}
+          summary={
+            <Text tabular wrap="truncate-end">
+              {s.rateLimits.map((r, i) => (
+                <Text color={levelColor(r.percentUsed)}>{`${i > 0 ? ' · ' : ''}${limitName(d, r.kind)} ${r.percentUsed}%`}</Text>
+              ))}
+            </Text>
+          }
+        >
           {s.rateLimits.map(r => {
             const line = (
               <Row
@@ -849,7 +903,22 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         </Card>
       )}
 
-      <Card icon="⚡" title={d.activity.title} accent="autoAccept">
+      <Card
+        icon="⚡"
+        title={d.activity.title}
+        accent="autoAccept"
+        fold={foldOf('activity')}
+        summary={
+          <>
+            <Text tabular weight="bold">
+              {dur(elapsed, u)}
+            </Text>
+            <Text dimColor tabular wrap="truncate-end">
+              {` · 🔧 ${s.toolCalls}`}
+            </Text>
+          </>
+        }
+      >
         <Hero value={dur(elapsed, u)} label={d.activity.session} />
         <Row k={d.activity.worked} v={dur(s.turnMs, u)} />
         <Row k={d.activity.messages} v={`${s.prompts} / ${s.turns}`} />
@@ -859,7 +928,21 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         ))}
       </Card>
 
-      <Card icon="📜" title={d.skills.title} accent="merged">
+      <Card
+        icon="📜"
+        title={d.skills.title}
+        accent="merged"
+        fold={foldOf('skills')}
+        summary={
+          topSkill === undefined ? (
+            <Text dimColor>—</Text>
+          ) : (
+            <Text dimColor wrap="truncate-end">
+              {`${short(topSkill[0], Math.max(6, inner - 24))} ${topSkill[1].n}${skills.length > 1 ? ` +${skills.length - 1}` : ''}`}
+            </Text>
+          )
+        }
+      >
         {skills.length === 0 ? (
           <Text dimColor>{d.skills.none}</Text>
         ) : (
@@ -879,7 +962,17 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         )}
       </Card>
 
-      <Card icon="🏛" title={d.allTime.title} accent="permission">
+      <Card
+        icon="🏛"
+        title={d.allTime.title}
+        accent="permission"
+        fold={foldOf('allTime')}
+        summary={
+          <Text tabular weight="bold">
+            {money(s.all.usd)}
+          </Text>
+        }
+      >
         <Row k={d.allTime.spent} v={money(s.all.usd)} />
         <Row k={d.allTime.sessions} v={`${s.today.sessions} / ${s.all.sessions}`} />
         <Row k={d.allTime.turns} v={`${s.all.turns}`} />

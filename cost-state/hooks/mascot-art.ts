@@ -9,23 +9,20 @@ import type { Level } from './fx'
 
 export type Mood = 'doze' | 'cast' | 'sweat' | 'panic' | 'cheer'
 
-/** The canvas: 14 pixels wide and tall, 14 columns and 7 rows of text. */
-export const MASCOT_W = 14
-export const MASCOT_H = 14
+/** The canvas: 10 pixels wide and tall, 10 columns and 5 rows of text. */
+export const MASCOT_W = 10
+export const MASCOT_H = 10
 
 const WIZARD = [
-  '.....A......',
-  '....HHH.....',
-  '...HHHHH....',
-  '..hhhhhhh...',
-  '...SESES..O.',
-  '...WWWWW..B.',
-  '..CCWWWCCCB.',
-  '.CCCCWCCC.B.',
-  '.CCCCCCCC.B.',
-  '..CCCCCC..B.',
-  '..cc..cc..B.',
-  '..KK..KK..B.',
+  '...A....',
+  '..HHH...',
+  '.hhhhh..',
+  '.SESES.O',
+  '.WWWWW.B',
+  'CCWWWCCB',
+  'CCCWCCCB',
+  '.CCCCC.B',
+  '.K...K.B',
 ]
 
 const BASE: Record<string, string> = {
@@ -76,25 +73,25 @@ const wizard = (changes: readonly [number, number, string][] = []) => {
   return rows.map(r => r.join(''))
 }
 
-/** One frame: the wizard at an offset from its resting place (1, 2), and extras on the canvas. */
+/** One frame: the wizard at an offset from its resting place (1, 1), and extras on the canvas. */
 const frame = (body: readonly string[], dx = 0, dy = 0, extras: [readonly string[], number, number][] = []) => {
-  const grid = lay(blank(), body, 1 + dx, 2 + dy)
+  const grid = lay(blank(), body, 1 + dx, 1 + dy)
   for (const [rows, x, y] of extras) lay(grid, rows, x, y)
   return grid.map(r => r.join(''))
 }
 
 const CLOSED_EYES: [number, number, string][] = [
-  [4, 4, 'c'],
-  [6, 4, 'c'],
+  [2, 3, 'c'],
+  [4, 3, 'c'],
 ]
 const WIDE_EYES: [number, number, string][] = [
-  [4, 4, 'x'],
-  [6, 4, 'x'],
-  [4, 3, 'E'],
-  [6, 3, 'E'],
+  [2, 3, 'x'],
+  [4, 3, 'x'],
+  [2, 2, 'E'],
+  [4, 2, 'E'],
 ]
 /** The orb bright: `o` is drawn in the orb's second color. */
-const ORB_BRIGHT: [number, number, string] = [10, 4, 'o']
+const ORB_BRIGHT: [number, number, string] = [7, 3, 'o']
 
 export type MascotAnim = { frames: string[][]; ms: number; palette: Record<string, string> }
 
@@ -110,32 +107,32 @@ export function mascotFrames(mood: Mood, level: Level = 'calm'): MascotAnim {
         palette,
         frames: [
           frame(body),
-          frame(body, 0, 0, [[['z'], 12, 3]]),
-          frame(body, 0, 0, [[['zz', '.z', 'zz'], 11, 0]]),
+          frame(body, 0, 0, [[['z'], 8, 2]]),
+          frame(body, 0, 0, [[['zz', '.z', 'zz'], 7, 0]]),
         ],
       }
     }
     case 'cast': {
       const sparks = [
-        [['g'], 10, 5],
-        [['g'], 12, 7],
-        [['g'], 12, 5],
-        [['g'], 10, 7],
+        [['g'], 7, 3],
+        [['g'], 9, 5],
+        [['g'], 9, 3],
+        [['g'], 7, 5],
       ] as const
       return {
         ms: 150,
         palette,
         frames: sparks.map(([rows, x, y], i) =>
-          frame(wizard(i % 2 ? [ORB_BRIGHT] : [[5, 0, 'x']]), 0, 0, [[rows, x, y]]),
+          frame(wizard(i % 2 ? [ORB_BRIGHT] : [[3, 0, 'x']]), 0, 0, [[rows, x, y]]),
         ),
       }
     }
     case 'sweat': {
-      const drop = (y: number): [readonly string[], number, number][] => (y < 0 ? [] : [[['d'], 2, y]])
+      const drop = (y: number): [readonly string[], number, number][] => (y < 0 ? [] : [[['d'], 1, y]])
       return {
         ms: 220,
         palette,
-        frames: [5, 6, 7, -1].map((y, i) => frame(wizard(i % 2 ? [ORB_BRIGHT] : []), 0, 0, drop(y))),
+        frames: [3, 4, 5, -1].map((y, i) => frame(wizard(i % 2 ? [ORB_BRIGHT] : []), 0, 0, drop(y))),
       }
     }
     case 'panic': {
@@ -150,15 +147,16 @@ export function mascotFrames(mood: Mood, level: Level = 'calm'): MascotAnim {
     }
     case 'cheer': {
       const up: [number, number, string][] = [
-        [1, 6, 'S'],
-        [1, 5, 'C'],
+        [0, 4, 'C'],
+        [0, 3, 'C'],
+        [0, 2, 'S'],
         ORB_BRIGHT,
       ]
       return {
         ms: 120,
         palette,
-        frames: [0, -1, -2, -1, 0].map((dy, i) =>
-          frame(wizard(dy < 0 ? up : []), 0, dy, i === 2 ? [[['g.g', '...', 'g.g'], 10, 0]] : i === 1 ? [[['g'], 0, 3]] : []),
+        frames: [0, -1, -1, -1, 0].map((dy, i) =>
+          frame(wizard(dy < 0 ? up : []), 0, dy, i === 2 ? [[['g.g', '...', 'g.g'], 7, 0]] : i === 1 ? [[['g'], 0, 0]] : []),
         ),
       }
     }

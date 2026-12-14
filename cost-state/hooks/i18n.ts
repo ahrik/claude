@@ -53,7 +53,31 @@ export type Dict = {
   }
   limits: { title: string; resets: string }
   activity: { title: string; session: string; worked: string; messages: string; toolCalls: string }
-  skills: { title: string; none: string; header: string; more: string }
+  /** `{s}` a skill's name, `{w}` the settings it was turned off in, `{e}` an error's words. */
+  skills: {
+    title: string
+    none: string
+    header: string
+    more: string
+    empty: string
+    legend: { on: string; manual: string; off: string }
+    groups: { project: string; user: string; synced: string; plugin: string; other: string }
+    refresh: string
+    run: string
+    on: string
+    off: string
+    turnOn: string
+    turnOff: string
+    turnedOn: string
+    turnedOff: string
+    offBy: string
+    where: { policy: string; flag: string; project: string; user: string }
+    badJson: string
+    busy: string
+    writeFailed: string
+    running: string
+    runFailed: string
+  }
   allTime: { title: string; spent: string; sessions: string; turns: string; tools: string; outputTokens: string }
   /** A card's title folds it to one line or opens it again: the press's name, before the title. */
   fold: { collapse: string; expand: string }
@@ -182,7 +206,30 @@ const en: Dict = {
   },
   limits: { title: 'Limits', resets: 'resets' },
   activity: { title: 'Activity', session: 'session time', worked: 'Claude worked', messages: 'Messages / turns', toolCalls: 'Tool calls' },
-  skills: { title: 'Skills', none: 'None used this session', header: 'session / all time', more: 'more' },
+  skills: {
+    title: 'Skills',
+    none: 'None used this session',
+    header: 'session / all time',
+    more: 'more',
+    empty: 'No skills found',
+    legend: { on: 'on', manual: 'by hand', off: 'off' },
+    groups: { project: 'Project', user: 'Global', synced: 'claude.ai', plugin: 'Plugins', other: 'Other used' },
+    refresh: 'Look up the skills again',
+    run: 'Run',
+    on: 'on',
+    off: 'off',
+    turnOn: 'Turn on',
+    turnOff: 'Turn off',
+    turnedOn: 'Skill {s} is on',
+    turnedOff: 'Skill {s} is off',
+    offBy: '{s} is turned off in the {w} settings: change it there',
+    where: { policy: 'managed', flag: '--settings', project: 'project', user: 'user' },
+    badJson: '.claude/settings.local.json is not valid JSON: nothing changed',
+    busy: 'the file kept changing',
+    writeFailed: 'Could not change .claude/settings.local.json: {e}',
+    running: 'Running /{s}',
+    runFailed: 'Could not run /{s}: {e}',
+  },
   allTime: {
     title: 'All time',
     spent: 'Spent',
@@ -360,7 +407,30 @@ const ru: Dict = {
     messages: 'Сообщений / ходов',
     toolCalls: 'Вызовов инструментов',
   },
-  skills: { title: 'Скиллы', none: 'В этой сессии не вызывались', header: 'сессия / всего', more: 'ещё' },
+  skills: {
+    title: 'Скиллы',
+    none: 'В этой сессии не вызывались',
+    header: 'сессия / всего',
+    more: 'ещё',
+    empty: 'Скиллы не найдены',
+    legend: { on: 'работает', manual: 'вручную', off: 'выкл' },
+    groups: { project: 'Проект', user: 'Глобальные', synced: 'claude.ai', plugin: 'Плагины', other: 'Другие вызванные' },
+    refresh: 'Найти скиллы заново',
+    run: 'Запустить',
+    on: 'вкл',
+    off: 'выкл',
+    turnOn: 'Включить',
+    turnOff: 'Выключить',
+    turnedOn: 'Скилл {s} включён',
+    turnedOff: 'Скилл {s} выключен',
+    offBy: '{s} выключен в настройках ({w}): менять там',
+    where: { policy: 'организации', flag: '--settings', project: 'проекта', user: 'пользователя' },
+    badJson: 'В .claude/settings.local.json неверный JSON: ничего не изменено',
+    busy: 'файл всё время менялся',
+    writeFailed: 'Не удалось изменить .claude/settings.local.json: {e}',
+    running: 'Запускаю /{s}',
+    runFailed: 'Не удалось запустить /{s}: {e}',
+  },
   allTime: {
     title: 'За всё время',
     spent: 'Потрачено',
@@ -539,7 +609,30 @@ const uz: Dict = {
     messages: 'Xabarlar / navbatlar',
     toolCalls: 'Asbob chaqiruvlari',
   },
-  skills: { title: 'Skillar', none: 'Bu sessiyada chaqirilmagan', header: 'sessiya / jami', more: 'yana' },
+  skills: {
+    title: 'Skillar',
+    none: 'Bu sessiyada chaqirilmagan',
+    header: 'sessiya / jami',
+    more: 'yana',
+    empty: 'Skillar topilmadi',
+    legend: { on: 'ishlaydi', manual: 'qoʻlda', off: 'oʻchiq' },
+    groups: { project: 'Loyiha', user: 'Global', synced: 'claude.ai', plugin: 'Plaginlar', other: 'Boshqa chaqirilganlar' },
+    refresh: 'Skillarni qayta topish',
+    run: 'Ishga tushirish',
+    on: 'yoq',
+    off: 'oʻch',
+    turnOn: 'Yoqish',
+    turnOff: 'Oʻchirish',
+    turnedOn: '{s} skili yoqildi',
+    turnedOff: '{s} skili oʻchirildi',
+    offBy: '{s} sozlamalarda oʻchirilgan ({w}): oʻsha yerda oʻzgartiring',
+    where: { policy: 'tashkilot', flag: '--settings', project: 'loyiha', user: 'foydalanuvchi' },
+    badJson: '.claude/settings.local.json da JSON xato: hech narsa oʻzgarmadi',
+    busy: 'fayl doim oʻzgarib turdi',
+    writeFailed: '.claude/settings.local.json ni oʻzgartirib boʻlmadi: {e}',
+    running: '/{s} ishga tushirilmoqda',
+    runFailed: '/{s} ni ishga tushirib boʻlmadi: {e}',
+  },
   allTime: {
     title: 'Hamma vaqt',
     spent: 'Sarflandi',

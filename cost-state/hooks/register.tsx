@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
-import type { CardId, Lang, SkillUse, Stats, Totals } from '../types'
+import type { CardId, Lang, SkillEntry, SkillScope, SkillUse, Stats, Totals } from '../types'
 import { addFx, checkAlerts, checkTurnCost, hhmm, loadPrefs, noteSurface, playing, readAlerts, readPrefs, setPref } from './alerts'
 import type { Before } from './alerts'
 import { compactNow, compactWithFocus, noteTurnDone, noteTurnStart, pressClear, readActions, stopTurn } from './actions'
@@ -11,6 +11,7 @@ import { cacheSvg, coinsSvg, CTX_AT, flaskSvg, hourglassSvg, levelOf, levelRank,
 import type { Level } from './fx'
 import { moodOf, MASCOT_H, MASCOT_W } from './mascot-art'
 import { asLang, DEFAULT_LANG, DICTS, isLang, LANG_KEY, LANGS } from './i18n'
+import { GROUPS, isGroupOpen, loadCatalog, readCatalog, runSkill, setSkillOn, toggleGroup } from './skills'
 import type { Dict } from './i18n'
 import { dur, kit, levelColor, money, short, tok } from './ui'
 import type { Fold } from './ui'
@@ -336,6 +337,8 @@ export const register: Register = on => {
 
     await bindSession($)
     await crewStart($)
+    // The skills list never holds up the start.
+    void loadCatalog($).catch(() => undefined)
     // A newer published version shows a button in the pane; the look never holds up the start.
     startUpdateChecks($)
 
@@ -469,6 +472,7 @@ export const register: Register = on => {
   on('session.load', async ($, e, next) => {
     const ran = await next(e)
     if (!ran.skip) await bindSession($).catch(() => undefined)
+    if (!ran.skip) void loadCatalog($).catch(() => undefined)
     return ran
   }).catch(($, e, next) => next(e))
 
@@ -799,6 +803,127 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     </Box>
   )
 
+  // The skills: every one there is, grouped by where it comes from, with what it can do now; a
+  // press on ▶ runs it, on its switch turns it off or on in .claude/settings.local.json.
+  const cat = await readCatalog($)
+  const ws = d.skills
+  const used: Record<string, SkillUse> = Object.fromEntries(skills)
+  const listed = new Set(cat.skills.map(sk => sk.name))
+  const others = skills.filter(([name]) => !listed.has(name))
+  const tally = { on: 0, manual: 0, off: 0 }
+  for (const sk of cat.skills) tally[sk.state]++
+  const DOT = { on: '●', manual: '◐', off: '○' } as const
+  const DOT_COLOR = { on: 'success', manual: 'warning', off: 'inactive' } as const
+  const nameW = Math.max(6, inner - 16)
+  const groupHead = (id: string, title: string, n: number) => {
+    const isOpen = isGroupOpen(cat, id)
+    return (
+      <Button key={`skill-group-${id}`} label={`${isOpen ? d.fold.collapse : d.fold.expand} ${title}`} plain onPress={() => toggleGroup($, id).catch(() => undefined)}>
+        <Text dimColor>{isOpen ? '▾' : '▸'} </Text>
+        <Text weight="bold">{title}</Text>
+        <Text dimColor>{` ${n}`}</Text>
+      </Button>
+    )
+  }
+  const skillRow = (sk: SkillEntry, label: string) => {
+    const use = used[sk.name]
+    const isOff = sk.state === 'off'
+    return (
+      <Box flexDirection="row" justifyContent="space-between" gap={1}>
+        <Box flexDirection="row" flexShrink={1} gap={1}>
+          <Text color={DOT_COLOR[sk.state]}>{DOT[sk.state]}</Text>
+          <Text wrap="truncate-end" dimColor={isOff} strikethrough={isOff}>
+            {label}
+          </Text>
+        </Box>
+        <Box flexDirection="row" flexShrink={0} gap={1}>
+          {use ? (
+            <Text tabular dimColor>
+              {`${use.n} / ${use.total}`}
+            </Text>
+          ) : null}
+          {isOff ? null : (
+            <Button key={`skill-run-${sk.name}`} label={`${ws.run} /${sk.name}`} plain onPress={() => runSkill($, sk.name, d).catch(() => undefined)}>
+              <Text color="claude">▶</Text>
+            </Button>
+          )}
+          <Button
+            key={`skill-toggle-${sk.name}`}
+            label={`${isOff ? ws.turnOn : ws.turnOff} ${sk.name}`}
+            plain
+            dimColor={!sk.canToggle}
+            onPress={() => setSkillOn($, sk, isOff, d).catch(() => undefined)}
+          >
+            <Text color={isOff ? undefined : 'success'} dimColor={isOff || !sk.canToggle}>
+              {isOff ? ws.off : ws.on}
+            </Text>
+          </Button>
+        </Box>
+      </Box>
+    )
+  }
+  const groupOf = (g: SkillScope) => {
+    const list = cat.skills.filter(sk => sk.scope === g)
+    if (list.length === 0) return null
+    const isOpen = isGroupOpen(cat, g)
+    if (!isOpen || g !== 'plugin')
+      return (
+        <Box flexDirection="column">
+          {groupHead(g, ws.groups[g], list.length)}
+          {isOpen ? list.map(sk => skillRow(sk, short(sk.name, nameW))) : null}
+        </Box>
+      )
+    // The plugins' skills, a group of their own for each plugin.
+    const plugins = [...new Set(list.map(sk => sk.plugin ?? ''))].sort()
+    return (
+      <Box flexDirection="column">
+        {groupHead(g, ws.groups[g], list.length)}
+        {plugins.map(pl => {
+          const mine = list.filter(sk => (sk.plugin ?? '') === pl)
+          const id = `plugin:${pl}`
+          return (
+            <Box flexDirection="column" paddingLeft={1}>
+              {groupHead(id, pl, mine.length)}
+              {isGroupOpen(cat, id) ? mine.map(sk => skillRow(sk, short(sk.name.startsWith(`${pl}:`) ? sk.name.slice(pl.length + 1) : sk.name, nameW - 1))) : null}
+            </Box>
+          )
+        })}
+      </Box>
+    )
+  }
+  const skillsBody = (
+    <Box flexDirection="column">
+      <Box flexDirection="row" justifyContent="space-between" gap={1}>
+        <Text dimColor size="caption" wrap="truncate-end">
+          <Text color="success">●</Text>
+          {` ${ws.legend.on}  `}
+          <Text color="warning">◐</Text>
+          {` ${ws.legend.manual}  `}
+          <Text>○</Text>
+          {` ${ws.legend.off}`}
+        </Text>
+        <Button key="skills-refresh" label={ws.refresh} plain onPress={() => loadCatalog($).catch(() => undefined)}>
+          <Text color="claude">↻</Text>
+        </Button>
+      </Box>
+      {skills.length > 0 ? (
+        <Text dimColor size="caption">
+          {`n / N: ${ws.header}`}
+        </Text>
+      ) : (
+        <Text dimColor>{ws.none}</Text>
+      )}
+      {cat.isLoaded && cat.skills.length === 0 ? <Text dimColor>{ws.empty}</Text> : null}
+      {GROUPS.map(groupOf)}
+      {others.length > 0 ? (
+        <Box flexDirection="column">
+          {groupHead('other', ws.groups.other, others.length)}
+          {isGroupOpen(cat, 'other') ? others.map(([name, use]) => <Row k={`  › ${short(name, inner - 12)}`} v={`${use.n} / ${use.total}`} />) : null}
+        </Box>
+      ) : null}
+    </Box>
+  )
+
   // A costly request: coins spill over the spend's figure.
   const isSpilling = playing(a, now, 'coins').length > 0
 
@@ -928,32 +1053,19 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         accent="merged"
         fold={foldOf('skills')}
         summary={
-          topSkill === undefined ? (
-            <Text dimColor>—</Text>
-          ) : (
-            <Text dimColor wrap="truncate-end">
-              {`${short(topSkill[0], Math.max(6, inner - 24))} ${topSkill[1].n}${skills.length > 1 ? ` +${skills.length - 1}` : ''}`}
-            </Text>
-          )
+          <Text tabular dimColor wrap="truncate-end">
+            {cat.skills.length > 0 ? <Text color="success">{`● ${tally.on}`}</Text> : null}
+            {tally.manual > 0 ? <Text color="warning">{` ◐ ${tally.manual}`}</Text> : null}
+            {tally.off > 0 ? <Text>{` ○ ${tally.off}`}</Text> : null}
+            {topSkill === undefined
+              ? cat.skills.length > 0
+                ? ''
+                : '—'
+              : `${cat.skills.length > 0 ? ' · ' : ''}${short(topSkill[0], Math.max(6, inner - 30))} ${topSkill[1].n}`}
+          </Text>
         }
       >
-        {skills.length === 0 ? (
-          <Text dimColor>{d.skills.none}</Text>
-        ) : (
-          <Box flexDirection="column">
-            <Text dimColor size="caption">
-              {d.skills.header}
-            </Text>
-            {skills.slice(0, 5).map(([name, use]) => (
-              <Row k={`  › ${short(name, inner - 12)}`} v={`${use.n} / ${use.total}`} />
-            ))}
-            {skills.length > 5 ? (
-              <Text dimColor>
-                +{skills.length - 5} {d.skills.more}
-              </Text>
-            ) : null}
-          </Box>
-        )}
+        {skillsBody}
       </Card>
 
       <Card

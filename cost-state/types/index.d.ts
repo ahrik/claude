@@ -138,8 +138,43 @@ export type CardId = 'spend' | 'ctx' | 'limits' | 'activity' | 'skills' | 'allTi
 /** The cards folded to their line: kept across sessions. */
 export type Folded = Partial<Record<CardId, true>>
 
+/** Where a skill comes from: this project's `.claude/skills`, the person's `~/.claude/skills`, claude.ai, a plugin. */
+export type SkillScope = 'project' | 'user' | 'synced' | 'plugin'
+
+/**
+ * What a skill can do now: `on`, Claude sees it and may use it; `manual`, only the person runs
+ * it (`/name`); `off`, neither.
+ */
+export type SkillState = 'on' | 'manual' | 'off'
+
+/** One skill of the Skills card's list. */
+export type SkillEntry = {
+  /** The name `/name` runs it by: `<plugin>:<skill>` for a plugin's. */
+  name: string
+  scope: SkillScope
+  /** The plugin it comes with, for a plugin's. */
+  plugin?: string
+  state: SkillState
+  /**
+   * Whether the card may turn it off or on: false when a settings file other than
+   * `.claude/settings.local.json` turned it off, or its own file keeps it from Claude.
+   */
+  canToggle: boolean
+  /** The settings that turned it off, when not `.claude/settings.local.json`: `project`, `user`, `policy`. */
+  offBy?: string
+}
+
+/** The skills the Skills card lists, and which of its groups are open. */
+export type Catalog = {
+  skills: SkillEntry[]
+  /** Whether the list was looked up at least once. */
+  isLoaded: boolean
+  /** The groups opened or closed by a press on their title; a plugin's group is `plugin:<name>`. */
+  open: Record<string, boolean>
+}
+
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; catalog: Shaped<Catalog> }
   }
 }

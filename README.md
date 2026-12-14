@@ -147,7 +147,7 @@ chat after opens the pane the same way.
 | Context | how full it is · the cache's 🔥 / 🪵 / 🧊 |
 | Limits | each window with its share used |
 | Activity | the session's time · 🔧 tool calls |
-| Skills | the most used skill and its count, +N more |
+| Skills | ● on · ◐ by hand · ○ off, counted, and the most used skill with its count |
 | All time | everything spent |
 
 The guild stays at the bottom of the pane while the cards above it scroll. It takes at most half of the pane's height,
@@ -226,9 +226,38 @@ Each window has its share used, the time it resets (in your local time, e.g. `re
 
 ### Skills
 
-The skills used in this session, the most used first (up to five, then `+N more`). Each shows two counts:
-**session / all time**, how many times it ran in this session and in all sessions. With none yet, the card reads
-*"None used this session"*.
+Every skill the session can reach, grouped by where it comes from, each with what it can do now and two buttons.
+
+| Group | What is in it |
+|---|---|
+| Project | this project's `.claude/skills` |
+| Global | your own `~/.claude/skills` |
+| claude.ai | the skills synced from your claude.ai account |
+| Plugins | the enabled plugins' skills, a group for each plugin; closed until you open it |
+| Other used | skills used this session that none of the groups above holds, such as Claude Code's own |
+
+A press on a group's title opens or closes it. **↻** looks the skills up again; the card also does that at the start
+of a session and after `/clear`.
+
+| Mark | Meaning |
+|---|---|
+| ● on | Claude sees the skill and may use it |
+| ◐ by hand | only you run it, with `/name` (`disable-model-invocation`, or turned so in `/skills`) |
+| ○ off | neither Claude nor you can run it; its name is struck through |
+
+- **▶** runs the skill now, as if you typed `/name`. An off skill has none.
+- **on / off** turns the skill off, or on again. The card writes this into the project's
+  `.claude/settings.local.json`, the file `/skills` writes too, and changes nothing else there:
+  - a skill of the project's, yours or claude.ai's gets `"skillOverrides": { "<name>": "off" }`;
+  - a plugin's skill gets the rule `"Skill(<plugin>:<skill>)"` under `permissions.deny`, since `skillOverrides` does
+    not reach plugin skills. Claude still sees such a skill listed, but its calls are refused.
+
+  Turning it on again takes the entry out. Claude Code picks the change up by itself within a second or two: no
+  restart and no `/reload-skills`. A skill turned off in another settings file (the project's `.claude/settings.json`,
+  your `~/.claude/settings.json`, your organization's) shows a dim switch: change it where it was set.
+
+A skill that has run shows two counts beside it: **session / all time**, how many times it ran in this session and
+in all sessions. With none run yet, the card reads *"None used this session"*.
 
 ### All time
 
@@ -559,13 +588,16 @@ The choice is kept: later sessions open in the language you picked last.
 
 ## What is kept between sessions
 
-The plugin keeps a few things in its own local storage in Claude Code, and nothing anywhere else:
+The plugin keeps a few things in its own local storage in Claude Code:
 
 - the all-time totals (spend, sessions, turns, tool calls, output tokens) and each day's totals;
 - how many times each skill has run in all sessions;
 - whether you want the pane shown;
 - the language you picked;
 - whether sounds, the mascot and alarm notifications are on.
+
+The one file it writes is the project's `.claude/settings.local.json`, and only when you press a skill's on / off
+switch in the Skills card (see [Skills](#skills)).
 
 Everything else (this session's figures, the guild, actions, ranks, your title) belongs to the session and starts
 over in the next one.

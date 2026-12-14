@@ -298,6 +298,24 @@ async function setLang($: EngineInterface, to: Lang) {
   await showStatus($).catch(() => undefined)
 }
 
+/** Counts the session once and loads its figures: at its start, and after a /clear or a resume swaps it. */
+async function bindSession($: EngineInterface) {
+  const u = await $.session.usage()
+  const s = await read($, stats)
+  // On a fresh session (or a resumed one) the existing cost is not new spend.
+  if (!s.isSessionCounted) {
+    await update($, stats, x => ({
+      ...x,
+      countedUsd: u.cost?.usd ?? 0,
+      turnStartUsd: u.cost?.usd ?? 0,
+      isSessionCounted: true,
+    }))
+    await bump($, { sessions: 1 })
+  }
+  await loadTotals($)
+  await measure($, u)
+}
+
 // ---------- hooks ----------
 
 export const register: Register = on => {
@@ -313,20 +331,7 @@ export const register: Register = on => {
     if (wanted) void $.ui.open({ id: PANE, title: d.title })
     await registerCommand($, d)
 
-    const u = await $.session.usage()
-    const s = await read($, stats)
-    // On a fresh session (or a resumed one) the existing cost is not new spend.
-    if (!s.isSessionCounted) {
-      await update($, stats, x => ({
-        ...x,
-        countedUsd: u.cost?.usd ?? 0,
-        turnStartUsd: u.cost?.usd ?? 0,
-        isSessionCounted: true,
-      }))
-      await bump($, { sessions: 1 })
-    }
-    await loadTotals($)
-    await measure($, u)
+    await bindSession($)
     await crewStart($)
     // A newer published version shows a button in the pane; the look never holds up the start.
     startUpdateChecks($)
@@ -453,6 +458,14 @@ export const register: Register = on => {
   on('agent.spawn', async ($, e, next) => {
     const ran = await next(e)
     crewWake($)
+    return ran
+  }).catch(($, e, next) => next(e))
+
+  // A /clear, a resume, a branch or a rewind binds another session, and no session.start fires
+  // for it: its figures start from nothing, so they are loaded again, the totals with them.
+  on('session.load', async ($, e, next) => {
+    const ran = await next(e)
+    if (!ran.skip) await bindSession($).catch(() => undefined)
     return ran
   }).catch(($, e, next) => next(e))
 

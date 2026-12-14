@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { CLEAR_ARMED_MS } from '../hooks/actions'
+import { CLEAR_ARMED_MS, why } from '../hooks/actions'
 import { DICTS, LANGS } from '../hooks/i18n'
 
 type On = Parameters<TestBody>[1]
@@ -52,7 +52,10 @@ function world(on: On, draft = '') {
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
-  on('session.compact', (_, e) => (compacts.push(e.instructions), { messages: [{ role: 'user', text: 'summary', toolUses: [] }] }) as never)
+  on('session.compact', (_, e) => {
+    compacts.push(e.instructions)
+    return { messages: [{ role: 'user', text: 'summary', toolUses: [] }] } as never
+  })
   on('command.run', (_, e) => (commands.push(e.command), { text: '' }))
   on('turn.abort', (_, e) => (aborts.push((e as { turnId: string }).turnId), { value: undefined }))
   on('prompt.read', () => ({ value: { text: box.text, cursor: box.text.length } }))
@@ -165,6 +168,12 @@ test('the switches turn sound, mascot and alerts on and off, and keep the choice
   expect((await ui.find({ type: 'Button', key: 'switch-isSoundOn' }))?.props.dimColor).toBe(false)
   expect((await ui.find({ type: 'Button', key: 'switch-isNotifyOn' }))?.props.dimColor).toBe(true)
   await ui.unmount()
+})
+
+test("an error's words come without the engine's plugin and call ahead of them", () => {
+  expect(why(new Error('cost-stats: $.session.compact: No messages to compact'))).toBe('No messages to compact')
+  expect(why(new Error('$.command.run: busy'))).toBe('busy')
+  expect(why('plain words')).toBe('plain words')
 })
 
 test('every language names every action', () => {

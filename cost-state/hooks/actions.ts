@@ -27,7 +27,8 @@ export function readActions($: EngineInterface) {
 
 const fmt = (text: string, vars: Record<string, string>) => text.replace(/\{(\w+)\}/g, (all, k: string) => vars[k] ?? all)
 
-const why = (err: unknown) => (err instanceof Error ? err.message : String(err))
+/** An error's own words, without the `plugin: $.noun.call:` the engine puts ahead of them. */
+export const why = (err: unknown) => (err instanceof Error ? err.message : String(err)).replace(/^(?:[\w-]+: )?\$\.[\w.]+: /, '')
 
 /** Compacts now; tells the person when a hook vetoed it or it failed. Throws nothing. */
 async function compactOnce($: EngineInterface, d: Dict, instructions?: string) {

@@ -123,6 +123,7 @@ its status, `💰 $6.84 · context 48%`.
 **`/spend`** does what the button does: it shows the pane if it is hidden and hides it if it is shown.
 `/spend lang en|ru|uz` switches the language (see [Languages](#languages)).
 `/spend tips reset` brings back the tips you hid (see [Tips](#tips)).
+`/spend order reset` puts the cards back in their first order (see [Reordering the cards](#the-pane-section-by-section)).
 `/spend sound on|off`, `/spend mascot on|off`, `/spend notify on|off` and `/spend demo` set up the
 [alarms](#alarms); the first three are also switches at the bottom of the pane (**🔊 Sound**, **🐾 Mascot**,
 **🔔 Alerts**, dim and struck through while off). Anything else after `/spend` prints the usage.
@@ -136,7 +137,8 @@ stays hidden in later sessions too, until you show it again.
 
 The pane is a column of cards, top to bottom: the **EN / RU / UZ** language switch (with an
 [Update button](#updating) on its left when a newer version is published), **Spend**, **Context**, **Tips**,
-**Limits**, **Activity**, **Skills**, **All time**, a footnote, and the **Guild** at the bottom.
+**Limits**, **Activity**, **Skills**, **All time**, a footnote, and the **Guild** at the bottom. The cards can be put
+in another order (see below).
 
 **Folding a card.** A press on a card's title (▾ 💰 Spend) folds the card to that one line, with the few figures that
 matter most beside the title; another press (▸) opens it again. Which cards are folded is kept across sessions: every
@@ -146,11 +148,17 @@ chat after opens the pane the same way.
 |---|---|
 | Spend | the session's cost · today's |
 | Context | how full it is · the cache's 🔥 / 🪵 / 🧊 |
-| Tips | the first tip's title |
+| Tips | the title of the tip it shows |
 | Limits | each window with its share used |
 | Activity | the session's time · 🔧 tool calls |
 | Skills | ● on · ◐ by hand · ○ off, counted, and the most used skill with its count |
 | All time | everything spent |
+
+**Reordering the cards.** **⇅ Order** among the switches at the bottom of the pane puts **↑** and **↓** at the right
+end of every card's title (in place of a folded card's figures while it is on). A press moves the card one place up or
+down, past a card that is not shown at the moment (Limits, before any limit is known). Press **⇅ Order** again to put
+the arrows away. The order is kept across sessions, like the folded cards. **Reset order**, shown beside the switch
+once the order differs, or `/spend order reset`, puts the cards back as they first were.
 
 The guild stays at the bottom of the pane while the cards above it scroll. It takes at most half of the pane's height,
 so the cards always keep room to show.
@@ -213,7 +221,9 @@ What to do about what the other cards show. Each tip comes from Claude Code's do
 **🎓 Lesson** the lesson. The rules run in the pane on the figures it already has: nothing is fetched, no tokens are
 spent.
 
-The card shows up to three tips that fit the session now, the weightiest first:
+The card shows one tip at a time. **‹** and **›** at the right end of its title turn to the tip before or after, with
+where you are beside them (`2/9`); past the last comes the first again. First come the tips that fit the session now,
+the weightiest first:
 
 | Tip | When it shows | Links to |
 |---|---|---|
@@ -232,12 +242,13 @@ The card shows up to three tips that fit the session now, the weightiest first:
 | Skills are waiting | skills are installed, none used in 10 turns | Skills · *Introduction to agent skills* |
 | New to Claude Code? | your first three sessions | Best practices · *Claude Code 101* |
 
-When nothing in the session calls for a tip, the card shows one **worth knowing**, a different one each session: a
-CLAUDE.md that Claude follows, giving Claude a way to check itself, permission modes, hooks, plugins.
+After them come the tips **worth knowing**, one the card opens on when nothing in the session calls for a tip, a
+different one each session: a CLAUDE.md that Claude follows, giving Claude a way to check itself, permission modes,
+hooks, plugins.
 
 - **✕** beside a tip hides it for good, in later sessions too. **Show hidden tips (N)** at the bottom of the card, or
   `/spend tips reset`, brings every hidden tip back.
-- **More tips ›** shows the next ones when more than three fit.
+- **‹ ›** go through all of them, the tips that fit and the ones worth knowing alike, whenever there is more than one.
 - The counts the tips weigh (reads, edits, MCP calls, the context at the start) start over with a new conversation
   (`/clear`).
 
@@ -633,7 +644,7 @@ The plugin keeps a few things in its own local storage in Claude Code:
 - whether you want the pane shown;
 - the language you picked;
 - whether sounds, the mascot and alarm notifications are on;
-- which cards are folded;
+- which cards are folded, and the order of the cards;
 - the tips you hid.
 
 The one file it writes is the project's `.claude/settings.local.json`, and only when you press a skill's on / off

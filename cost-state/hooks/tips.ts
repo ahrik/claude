@@ -153,32 +153,28 @@ export const ALL_TIPS: readonly Tip[] = [...TIPS, ...LEARN]
 const isTipId = (v: unknown): v is TipId => typeof v === 'string' && ALL_TIPS.some(t => t.id === v)
 
 /**
- * The tips to show, at most `n`: the situational ones that apply, weightiest first, `page`
- * turning through them when there are more; else one of the learning tips, a new one each
- * session. Tips put away are left out.
+ * Every tip the card can turn to, in the order ‹ › go through them: the situational ones that
+ * apply, weightiest first, then the learning ones, starting at a new one each session. Tips put
+ * away are left out.
  */
-export function pickTips(s: Situation, n = 3): Tip[] {
+export function tipRing(s: Situation): Tip[] {
   const away = new Set(s.tips.dismissed)
   const apt = TIPS.map(t => ({ t, w: t.score(s) }))
     .filter(x => x.w > 0 && !away.has(x.t.id))
     .sort((a, b) => b.w - a.w)
     .map(x => x.t)
-  if (apt.length > 0) {
-    if (apt.length <= n) return apt
-    const start = (s.tips.page * n) % apt.length
-    return [...apt, ...apt].slice(start, start + n)
-  }
   const learn = LEARN.filter(t => !away.has(t.id))
-  if (learn.length === 0) return []
-  const i = (s.stats.all.sessions + s.tips.page) % learn.length
-  return [learn[i] as Tip]
+  const k = learn.length === 0 ? 0 : s.stats.all.sessions % learn.length
+  return [...apt, ...learn.slice(k), ...learn.slice(0, k)]
 }
 
-/** Whether "next" would show other tips than these. */
-export function hasMore(s: Situation, n = 3): boolean {
-  const away = new Set(s.tips.dismissed)
-  const apt = TIPS.filter(t => !away.has(t.id) && t.score(s) > 0).length
-  return apt > n || (apt === 0 && LEARN.filter(t => !away.has(t.id)).length > 1)
+/** The tip the card shows: `i` of the ring's `n`, as far as ‹ › turned it, either way. */
+export function pickTip(s: Situation): { tip: Tip; i: number; n: number } | undefined {
+  const ring = tipRing(s)
+  const n = ring.length
+  if (n === 0) return undefined
+  const i = ((s.tips.page % n) + n) % n
+  return { tip: ring[i] as Tip, i, n }
 }
 
 // ---------- what the card keeps ----------
@@ -240,9 +236,14 @@ export async function noteTipTurnDone($: EngineInterface, ctxPercent: number | u
   }))
 }
 
-/** "Next": the following tips of the list. */
+/** ›: the next tip of the ring. */
 export async function nextTips($: EngineInterface) {
   await update($, tips, t => ({ ...t, page: t.page + 1 }))
+}
+
+/** ‹: the tip before. */
+export async function prevTips($: EngineInterface) {
+  await update($, tips, t => ({ ...t, page: t.page - 1 }))
 }
 
 /** ✕: the tip is put away for good, in this session and the next ones. */

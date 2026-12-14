@@ -81,6 +81,8 @@ export type Dict = {
   allTime: { title: string; spent: string; sessions: string; turns: string; tools: string; outputTokens: string }
   /** A card's title folds it to one line or opens it again: the press's name, before the title. */
   fold: { collapse: string; expand: string }
+  /** "⇅ Order" under the cards: ↑ ↓ on their titles while it is on. `up` / `down` before a card's title. */
+  order: { toggle: string; up: string; down: string; reset: string; resetDone: string }
   estimate: string
   unknownPrice: string
 
@@ -172,6 +174,8 @@ export type Dict = {
     lesson: string
     /** ✕ beside a tip: the press's name, before the tip's title. */
     dismiss: string
+    /** ‹ › in the card's title: the presses' names. */
+    prev: string
     next: string
     restore: string
     /** When every tip was put away. */
@@ -261,6 +265,7 @@ const en: Dict = {
     outputTokens: 'Output tokens in all',
   },
   fold: { collapse: 'Collapse', expand: 'Expand' },
+  order: { toggle: '⇅ Order', up: 'Move up', down: 'Move down', reset: 'Reset order', resetDone: 'The cards are back in their first order.' },
   estimate: 'An estimate from list prices, not a bill.',
   unknownPrice: ' One model has no known price.',
 
@@ -364,7 +369,7 @@ const en: Dict = {
     notifyOn: 'Alarm notifications on.',
     notifyOff: 'Alarm notifications off.',
     demo: 'A rehearsal of every alarm, about 30 seconds.',
-    usage: 'Usage: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | demo]',
+    usage: 'Usage: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
   },
   act: {
     compact: '🗜 Compact',
@@ -387,7 +392,8 @@ const en: Dict = {
     doc: '📖 Docs',
     lesson: '🎓 Lesson',
     dismiss: 'Do not show again',
-    next: 'More tips ›',
+    prev: 'Previous tip',
+    next: 'Next tip',
     restore: 'Show hidden tips',
     none: 'Every tip is hidden. /spend tips reset brings them back.',
     restored: 'Hidden tips are back.',
@@ -551,6 +557,7 @@ const ru: Dict = {
     outputTokens: 'Выход токенов всего',
   },
   fold: { collapse: 'Свернуть', expand: 'Развернуть' },
+  order: { toggle: '⇅ Порядок', up: 'Выше', down: 'Ниже', reset: 'Сбросить порядок', resetDone: 'Карточки вернулись в исходный порядок.' },
   estimate: 'Оценка по прайсу, не счёт.',
   unknownPrice: ' Есть модель без цены.',
 
@@ -654,7 +661,7 @@ const ru: Dict = {
     notifyOn: 'Уведомления о тревогах включены.',
     notifyOff: 'Уведомления о тревогах выключены.',
     demo: 'Репетиция всех тревог, около 30 секунд.',
-    usage: 'Использование: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | demo]',
+    usage: 'Использование: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
   },
   act: {
     compact: '🗜 Сжать',
@@ -677,7 +684,8 @@ const ru: Dict = {
     doc: '📖 Документация',
     lesson: '🎓 Урок',
     dismiss: 'Больше не показывать',
-    next: 'Ещё советы ›',
+    prev: 'Предыдущий совет',
+    next: 'Следующий совет',
     restore: 'Вернуть скрытые советы',
     none: 'Все советы скрыты. /spend tips reset вернёт их.',
     restored: 'Скрытые советы вернулись.',
@@ -842,6 +850,7 @@ const uz: Dict = {
     outputTokens: 'Jami chiqish tokenlari',
   },
   fold: { collapse: 'Yigʻish', expand: 'Yoyish' },
+  order: { toggle: '⇅ Tartib', up: 'Yuqoriga', down: 'Pastga', reset: 'Tartibni tiklash', resetDone: 'Kartalar dastlabki tartibiga qaytdi.' },
   estimate: 'Narxlar boʻyicha taxmin, hisob emas.',
   unknownPrice: ' Narxi nomaʼlum model bor.',
 
@@ -945,7 +954,7 @@ const uz: Dict = {
     notifyOn: 'Xavf bildirishnomalari yoqildi.',
     notifyOff: 'Xavf bildirishnomalari oʻchirildi.',
     demo: 'Barcha xavflarning mashqi, taxminan 30 soniya.',
-    usage: 'Foydalanish: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | demo]',
+    usage: 'Foydalanish: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
   },
   act: {
     compact: '🗜 Siqish',
@@ -968,7 +977,8 @@ const uz: Dict = {
     doc: '📖 Hujjatlar',
     lesson: '🎓 Dars',
     dismiss: 'Boshqa koʻrsatmaslik',
-    next: 'Yana maslahatlar ›',
+    prev: 'Oldingi maslahat',
+    next: 'Keyingi maslahat',
     restore: 'Yashirilganlarni qaytarish',
     none: 'Barcha maslahatlar yashirilgan. /spend tips reset ularni qaytaradi.',
     restored: 'Yashirilgan maslahatlar qaytdi.',

@@ -94,9 +94,18 @@ export function kit($: EngineInterface, e: RenderInput) {
 
   /**
    * A section: a rounded frame in its accent, its icon and title on top. With `fold`, a press on
-   * the title folds it to that one line, `summary` beside the title in place of its body.
+   * the title folds it to that one line, `summary` beside the title in place of its body. `aside`
+   * sits at the title's right end: the card's own controls; folded, in the summary's place.
    */
-  const Card = ({ icon, title, accent, fold, summary, children }: Kids & { icon: string; title: string; accent: Color; fold?: Fold; summary?: RenderChildren }) => {
+  const Card = ({
+    icon,
+    title,
+    accent,
+    fold,
+    summary,
+    aside,
+    children,
+  }: Kids & { icon: string; title: string; accent: Color; fold?: Fold; summary?: RenderChildren; aside?: RenderChildren }) => {
     const isFolded = fold?.isFolded === true
     const head = fold ? (
       <Button key={`fold-${fold.id}`} label={`${fold.label} ${title}`} plain onPress={fold.onToggle}>
@@ -125,8 +134,21 @@ export function kit($: EngineInterface, e: RenderInput) {
         {isFolded ? (
           <Box flexDirection="row" justifyContent="space-between" gap={1}>
             <Box flexShrink={0}>{head}</Box>
-            <Box flexDirection="row" flexShrink={1} justifyContent="flex-end" overflow="hidden">
-              {summary}
+            {aside ? (
+              <Box flexDirection="row" flexShrink={0} gap={1}>
+                {aside}
+              </Box>
+            ) : (
+              <Box flexDirection="row" flexShrink={1} justifyContent="flex-end" overflow="hidden">
+                {summary}
+              </Box>
+            )}
+          </Box>
+        ) : aside ? (
+          <Box flexDirection="row" justifyContent="space-between" gap={1}>
+            <Box flexShrink={1}>{head}</Box>
+            <Box flexDirection="row" flexShrink={0} gap={1}>
+              {aside}
             </Box>
           </Box>
         ) : (

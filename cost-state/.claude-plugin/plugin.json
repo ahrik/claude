@@ -1,6 +1,6 @@
 {
   "name": "cost-stats",
-  "version": "0.11.0",
-  "description": "A side pane of the session's spend and stats: cost, tokens, context, tools, limits, a fantasy guild of Claude and its helpers, and animated alarms when the context or a limit runs low. English, Russian or Uzbek",
+  "version": "0.12.0",
+  "description": "A side pane of the session's spend and stats: cost, tokens, context, tools, limits, tips from the docs and Anthropic Academy, a fantasy guild of Claude and its helpers, and animated alarms when the context or a limit runs low. English, Russian or Uzbek",
   "types": "./types/index.d.ts"
 }

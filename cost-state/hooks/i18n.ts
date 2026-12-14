@@ -1,4 +1,4 @@
-import type { HeroStatus, Lang } from '../types'
+import type { HeroStatus, Lang, TipId } from '../types'
 
 /**
  * Every word the pane, the band and `/spend` show, in each language the pane speaks. English
@@ -158,6 +158,28 @@ export type Dict = {
     sound: string
     mascot: string
     notify: string
+  }
+
+  // ---------- the tips ----------
+  /**
+   * The Tips card: its words, and each tip's title and one or two lines. `{n}` a share in percent
+   * or a count, `{w}` a rate-limit window's name, `{usd}` a sum.
+   */
+  tips: {
+    title: string
+    /** Under a tip: its page in the docs, its lesson of Anthropic Academy. */
+    doc: string
+    lesson: string
+    /** ✕ beside a tip: the press's name, before the tip's title. */
+    dismiss: string
+    next: string
+    restore: string
+    /** When every tip was put away. */
+    none: string
+    restored: string
+    /** A learning tip, shown while nothing in the session calls for one. */
+    learn: string
+    items: Record<TipId, { title: string; body: string }>
   }
 
   // ---------- the update button ----------
@@ -342,7 +364,7 @@ const en: Dict = {
     notifyOn: 'Alarm notifications on.',
     notifyOff: 'Alarm notifications off.',
     demo: 'A rehearsal of every alarm, about 30 seconds.',
-    usage: 'Usage: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
+    usage: 'Usage: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | demo]',
   },
   act: {
     compact: '🗜 Compact',
@@ -359,6 +381,95 @@ const en: Dict = {
     sound: '🔊 Sound',
     mascot: '🐾 Mascot',
     notify: '🔔 Alerts',
+  },
+  tips: {
+    title: 'Tips',
+    doc: '📖 Docs',
+    lesson: '🎓 Lesson',
+    dismiss: 'Do not show again',
+    next: 'More tips ›',
+    restore: 'Show hidden tips',
+    none: 'Every tip is hidden. /spend tips reset brings them back.',
+    restored: 'Hidden tips are back.',
+    learn: 'worth knowing',
+    items: {
+      ctxRewind: {
+        title: 'Context {n}%: drop the dead ends first',
+        body: 'Press Esc twice or run /rewind to go back past a failed attempt, so it is not carried into the summary. Then /compact with a focus.',
+      },
+      cacheFading: {
+        title: 'The prompt cache is about to expire',
+        body: 'Reply now and the next request reads the cache cheaply. After it expires, the whole context is processed again at full input price.',
+      },
+      ctxNotice: {
+        title: 'Context {n}%: new task or same one?',
+        body: 'A new, unrelated task: /clear and start clean. The same task: /compact with a focus on what to keep. /context shows what fills the window.',
+      },
+      limitHalf: {
+        title: '{w} limit at {n}%',
+        body: 'The 5-hour and weekly windows are shared by all models, so switching models does not give them back. Save turns: lower /effort, /clear between tasks, check /usage.',
+      },
+      cacheCold: {
+        title: 'The cache went cold',
+        body: 'The next request pays to write the whole {n}% context again. If you are moving to another topic, /clear first is cheaper.',
+      },
+      costlyTurn: {
+        title: 'The last request cost {usd}',
+        body: 'For a big change, plan first: Shift+Tab to plan mode, and name the files and the goal. Claude reads less when it knows where to look.',
+      },
+      manyEdits: {
+        title: '{n} edits in one turn',
+        body: 'Large changes go better with a plan approved first, and a check Claude can run itself: tests, a build, a linter.',
+      },
+      manyReads: {
+        title: '{n} file reads in the main conversation',
+        body: 'Hand wide searches to a subagent (Explore): it reads in its own context and brings back only what it found.',
+      },
+      modelFit: {
+        title: 'Opus for small changes',
+        body: 'For simple, well-scoped work, sonnet or haiku is cheaper; opusplan plans with Opus and writes with Sonnet. Switch with /model. A new model starts a fresh cache.',
+      },
+      heavyStart: {
+        title: 'The conversation starts at {n}% context',
+        body: 'Run /context to see what takes the window from the start: a long CLAUDE.md (keep it under ~200 lines), MCP servers, skills.',
+      },
+      mcpHeavy: {
+        title: '{n} MCP tool calls',
+        body: 'Every connected MCP server takes context. Turn off the ones this project does not need in /mcp.',
+      },
+      longSession: {
+        title: 'A long session',
+        body: 'Unrelated tasks are cheaper and sharper in their own conversations: /clear between them, and put what Claude must remember in CLAUDE.md.',
+      },
+      noSkillsUsed: {
+        title: 'Skills are waiting',
+        body: 'A procedure you repeat (a release, a review, a deploy) can be a skill: Claude loads it only when needed. Your skills are in the Skills card below.',
+      },
+      newcomer: {
+        title: 'New to Claude Code?',
+        body: 'Claude Code 101 at Anthropic Academy: the workflow, context, CLAUDE.md, subagents, skills, MCP and hooks, in about 1.5 hours.',
+      },
+      learnClaudeMd: {
+        title: 'A CLAUDE.md that Claude follows',
+        body: 'Short and specific beats long: commands to build and test, rules Claude cannot guess. /init writes a first one, /memory edits it.',
+      },
+      learnVerify: {
+        title: 'Give Claude a way to check itself',
+        body: 'Tests, a build, a screenshot to compare: with a check to run, Claude finds its own mistakes before you do.',
+      },
+      learnPermissions: {
+        title: 'Permission modes',
+        body: 'Shift+Tab cycles through them: ask before edits, accept edits, plan mode. Pick the one that fits the task, not one for everything.',
+      },
+      learnHooks: {
+        title: 'Hooks for what must always happen',
+        body: 'Formatting after an edit, a check before a commit: a hook runs every time, where an instruction in a prompt may be forgotten. /hooks shows yours.',
+      },
+      learnPlugins: {
+        title: 'Plugins bundle it all',
+        body: 'Skills, agents, hooks and MCP servers in one package that installs with a command and updates itself, like this pane.',
+      },
+    },
   },
   update: {
     button: '⟳ Update to {v}',
@@ -543,7 +654,7 @@ const ru: Dict = {
     notifyOn: 'Уведомления о тревогах включены.',
     notifyOff: 'Уведомления о тревогах выключены.',
     demo: 'Репетиция всех тревог, около 30 секунд.',
-    usage: 'Использование: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
+    usage: 'Использование: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | demo]',
   },
   act: {
     compact: '🗜 Сжать',
@@ -560,6 +671,95 @@ const ru: Dict = {
     sound: '🔊 Звук',
     mascot: '🐾 Маскот',
     notify: '🔔 Уведомления',
+  },
+  tips: {
+    title: 'Советы',
+    doc: '📖 Документация',
+    lesson: '🎓 Урок',
+    dismiss: 'Больше не показывать',
+    next: 'Ещё советы ›',
+    restore: 'Вернуть скрытые советы',
+    none: 'Все советы скрыты. /spend tips reset вернёт их.',
+    restored: 'Скрытые советы вернулись.',
+    learn: 'полезно знать',
+    items: {
+      ctxRewind: {
+        title: 'Контекст {n}%: сначала уберите тупики',
+        body: 'Esc дважды или /rewind вернут к месту до неудачной попытки, и она не попадёт в сводку. Потом /compact с фокусом.',
+      },
+      cacheFading: {
+        title: 'Кэш промпта вот-вот остынет',
+        body: 'Ответьте сейчас — следующий запрос прочтёт кэш дёшево. После остывания весь контекст обработается заново по полной цене.',
+      },
+      ctxNotice: {
+        title: 'Контекст {n}%: задача новая или та же?',
+        body: 'Новая, несвязанная — /clear и чистый лист. Та же — /compact с фокусом на том, что сохранить. /context покажет, чем занято окно.',
+      },
+      limitHalf: {
+        title: 'Лимит {w}: {n}%',
+        body: 'Окна на 5 часов и на неделю общие для всех моделей: смена модели их не вернёт. Экономьте ходы: /effort пониже, /clear между задачами, смотрите /usage.',
+      },
+      cacheCold: {
+        title: 'Кэш остыл',
+        body: 'Следующий запрос заново оплатит запись всего контекста ({n}%). Если переходите к другой теме, дешевле сначала /clear.',
+      },
+      costlyTurn: {
+        title: 'Последний запрос стоил {usd}',
+        body: 'Для большой правки сначала план: Shift+Tab в режим планирования, назовите файлы и цель. Зная, где искать, Claude читает меньше.',
+      },
+      manyEdits: {
+        title: '{n} правок за один ход',
+        body: 'Крупные изменения лучше идут по утверждённому плану и с проверкой, которую Claude запустит сам: тесты, сборка, линтер.',
+      },
+      manyReads: {
+        title: '{n} чтений файлов в основном разговоре',
+        body: 'Широкий поиск отдайте субагенту (Explore): он читает в своём контексте и приносит только найденное.',
+      },
+      modelFit: {
+        title: 'Opus для мелких правок',
+        body: 'Для простой точечной работы дешевле sonnet или haiku; opusplan планирует на Opus, а пишет на Sonnet. Сменить — /model. Новая модель начинает кэш заново.',
+      },
+      heavyStart: {
+        title: 'Разговор начинается с {n}% контекста',
+        body: '/context покажет, что занимает окно с самого начала: длинный CLAUDE.md (держите до ~200 строк), MCP-серверы, скиллы.',
+      },
+      mcpHeavy: {
+        title: '{n} вызовов инструментов MCP',
+        body: 'Каждый подключённый MCP-сервер занимает контекст. Ненужные этому проекту отключите в /mcp.',
+      },
+      longSession: {
+        title: 'Длинная сессия',
+        body: 'Несвязанные задачи дешевле и точнее в отдельных разговорах: /clear между ними, а то, что Claude должен помнить, — в CLAUDE.md.',
+      },
+      noSkillsUsed: {
+        title: 'Скиллы ждут',
+        body: 'Повторяющуюся процедуру (релиз, ревью, деплой) можно сделать скиллом: Claude загрузит его, только когда нужно. Ваши скиллы — в карточке «Скиллы» ниже.',
+      },
+      newcomer: {
+        title: 'Впервые в Claude Code?',
+        body: 'Курс Claude Code 101 в Anthropic Academy: рабочий цикл, контекст, CLAUDE.md, субагенты, скиллы, MCP и хуки, около 1,5 часа.',
+      },
+      learnClaudeMd: {
+        title: 'CLAUDE.md, которому Claude следует',
+        body: 'Коротко и конкретно лучше, чем длинно: команды сборки и тестов, правила, которые Claude не угадает. /init напишет первый, /memory — правка.',
+      },
+      learnVerify: {
+        title: 'Дайте Claude способ проверить себя',
+        body: 'Тесты, сборка, скриншот для сравнения: с проверкой Claude находит свои ошибки раньше вас.',
+      },
+      learnPermissions: {
+        title: 'Режимы разрешений',
+        body: 'Shift+Tab перебирает их: спрашивать перед правками, принимать правки, режим планирования. Выбирайте под задачу, а не один на всё.',
+      },
+      learnHooks: {
+        title: 'Хуки — для того, что должно быть всегда',
+        body: 'Форматирование после правки, проверка перед коммитом: хук сработает каждый раз, а указание в промпте можно забыть. /hooks покажет ваши.',
+      },
+      learnPlugins: {
+        title: 'Плагины собирают всё вместе',
+        body: 'Скиллы, агенты, хуки и MCP-серверы в одном пакете: ставится одной командой и обновляется сам, как эта панель.',
+      },
+    },
   },
   update: {
     button: '⟳ Обновить до {v}',
@@ -745,7 +945,7 @@ const uz: Dict = {
     notifyOn: 'Xavf bildirishnomalari yoqildi.',
     notifyOff: 'Xavf bildirishnomalari oʻchirildi.',
     demo: 'Barcha xavflarning mashqi, taxminan 30 soniya.',
-    usage: 'Foydalanish: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | demo]',
+    usage: 'Foydalanish: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | demo]',
   },
   act: {
     compact: '🗜 Siqish',
@@ -762,6 +962,95 @@ const uz: Dict = {
     sound: '🔊 Ovoz',
     mascot: '🐾 Maskot',
     notify: '🔔 Bildirishnomalar',
+  },
+  tips: {
+    title: 'Maslahatlar',
+    doc: '📖 Hujjatlar',
+    lesson: '🎓 Dars',
+    dismiss: 'Boshqa koʻrsatmaslik',
+    next: 'Yana maslahatlar ›',
+    restore: 'Yashirilganlarni qaytarish',
+    none: 'Barcha maslahatlar yashirilgan. /spend tips reset ularni qaytaradi.',
+    restored: 'Yashirilgan maslahatlar qaytdi.',
+    learn: 'bilish foydali',
+    items: {
+      ctxRewind: {
+        title: 'Kontekst {n}%: avval boshi berk yoʻllarni olib tashlang',
+        body: 'Esc ni ikki marta bosing yoki /rewind: muvaffaqiyatsiz urinishdan oldingi joyga qaytasiz va u xulosaga tushmaydi. Keyin fokus bilan /compact.',
+      },
+      cacheFading: {
+        title: 'Prompt keshi sovish arafasida',
+        body: 'Hozir javob bering: keyingi soʻrov keshni arzon oʻqiydi. Sovigandan soʻng butun kontekst toʻliq narxda qayta ishlanadi.',
+      },
+      ctxNotice: {
+        title: 'Kontekst {n}%: vazifa yangimi yoki oʻshami?',
+        body: 'Yangi, bogʻliq boʻlmagan vazifa: /clear va toza varaq. Oʻsha vazifa: nimani saqlashga fokus bilan /compact. /context oynani nima egallaganini koʻrsatadi.',
+      },
+      limitHalf: {
+        title: '{w} limiti: {n}%',
+        body: '5 soatlik va haftalik oynalar barcha modellar uchun umumiy: modelni almashtirish ularni qaytarmaydi. Navbatlarni tejang: /effort ni pasaytiring, vazifalar orasida /clear, /usage ni koʻring.',
+      },
+      cacheCold: {
+        title: 'Kesh sovidi',
+        body: 'Keyingi soʻrov butun kontekstni ({n}%) qayta yozish uchun toʻlaydi. Boshqa mavzuga oʻtsangiz, avval /clear arzonroq.',
+      },
+      costlyTurn: {
+        title: 'Oxirgi soʻrov {usd} turdi',
+        body: 'Katta oʻzgarish uchun avval reja: Shift+Tab bilan rejalash rejimi, fayllar va maqsadni ayting. Qayerdan izlashni bilsa, Claude kamroq oʻqiydi.',
+      },
+      manyEdits: {
+        title: 'Bir navbatda {n} ta tahrir',
+        body: 'Katta oʻzgarishlar tasdiqlangan reja va Claude oʻzi ishga tushiradigan tekshiruv bilan yaxshiroq: testlar, yigʻish, linter.',
+      },
+      manyReads: {
+        title: 'Asosiy suhbatda {n} ta fayl oʻqildi',
+        body: 'Keng qidiruvni subagentga (Explore) bering: u oʻz kontekstida oʻqiydi va faqat topganini olib keladi.',
+      },
+      modelFit: {
+        title: 'Kichik tahrirlar uchun Opus',
+        body: 'Oddiy, aniq ish uchun sonnet yoki haiku arzonroq; opusplan Opus da rejalaydi, Sonnet da yozadi. Almashtirish: /model. Yangi model keshni boshidan boshlaydi.',
+      },
+      heavyStart: {
+        title: 'Suhbat {n}% kontekst bilan boshlanadi',
+        body: '/context boshidanoq oynani nima egallashini koʻrsatadi: uzun CLAUDE.md (~200 qatordan oshirmang), MCP serverlar, skillar.',
+      },
+      mcpHeavy: {
+        title: '{n} ta MCP vositasi chaqiruvi',
+        body: 'Har bir ulangan MCP server kontekst egallaydi. Bu loyihaga keraksizlarini /mcp da oʻchiring.',
+      },
+      longSession: {
+        title: 'Uzun sessiya',
+        body: 'Bogʻliq boʻlmagan vazifalar alohida suhbatlarda arzonroq va aniqroq: ular orasida /clear, Claude eslab qolishi kerak boʻlganini CLAUDE.md ga yozing.',
+      },
+      noSkillsUsed: {
+        title: 'Skillar kutmoqda',
+        body: 'Takrorlanadigan jarayonni (reliz, koʻrib chiqish, deploy) skill qilish mumkin: Claude uni faqat kerak boʻlganda yuklaydi. Skillaringiz quyidagi «Skillar» kartasida.',
+      },
+      newcomer: {
+        title: 'Claude Code da yangimisiz?',
+        body: 'Anthropic Academy dagi Claude Code 101 kursi: ish jarayoni, kontekst, CLAUDE.md, subagentlar, skillar, MCP va hooklar, taxminan 1,5 soat.',
+      },
+      learnClaudeMd: {
+        title: 'Claude amal qiladigan CLAUDE.md',
+        body: 'Qisqa va aniq uzundan yaxshiroq: yigʻish va test buyruqlari, Claude taxmin qila olmaydigan qoidalar. /init birinchisini yozadi, /memory tahrirlaydi.',
+      },
+      learnVerify: {
+        title: 'Claude ga oʻzini tekshirish yoʻlini bering',
+        body: 'Testlar, yigʻish, solishtirish uchun skrinshot: tekshiruv boʻlsa, Claude xatolarini sizdan oldin topadi.',
+      },
+      learnPermissions: {
+        title: 'Ruxsat rejimlari',
+        body: 'Shift+Tab ularni almashtiradi: tahrirdan oldin soʻrash, tahrirlarni qabul qilish, rejalash rejimi. Hammasi uchun bittasini emas, vazifaga mosini tanlang.',
+      },
+      learnHooks: {
+        title: 'Har doim boʻlishi kerak boʻlgan ish uchun hooklar',
+        body: 'Tahrirdan keyin formatlash, commit oldidan tekshiruv: hook har safar ishlaydi, promptdagi koʻrsatma esa unutilishi mumkin. /hooks sizniklarini koʻrsatadi.',
+      },
+      learnPlugins: {
+        title: 'Plaginlar hammasini birlashtiradi',
+        body: 'Skillar, agentlar, hooklar va MCP serverlar bitta paketda: bir buyruq bilan oʻrnatiladi va oʻzi yangilanadi, xuddi shu panel kabi.',
+      },
+    },
   },
   update: {
     button: '⟳ {v} ga yangilash',

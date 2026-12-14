@@ -1,4 +1,4 @@
-import type { Color, ElementConstructor, EngineInterface, RenderChildren, RenderInput, SvgProps } from 'claude-code'
+import type { Color, ElementConstructor, EngineInterface, LinkProps, RenderChildren, RenderInput, SvgProps } from 'claude-code'
 
 // ---------- formatting ----------
 
@@ -51,6 +51,7 @@ export function kit($: EngineInterface, e: RenderInput) {
   const els = $.ui.resolve(e)
   const { Box, Button, Text } = els
   const Svg = (els as { Svg?: ElementConstructor<SvgProps> }).Svg
+  const Link = (els as { Link?: ElementConstructor<LinkProps> }).Link
   const isTerminal = e.surface === 'terminal'
 
   /** A level as a bar: filled Boxes where the surface paints them, block characters on the terminal. */
@@ -136,5 +137,5 @@ export function kit($: EngineInterface, e: RenderInput) {
     )
   }
 
-  return { Box, Button, Text, Svg, isTerminal, Meter, Row, Hero, Card }
+  return { Box, Button, Text, Svg, Link, isTerminal, Meter, Row, Hero, Card }
 }

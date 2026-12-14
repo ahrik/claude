@@ -812,14 +812,12 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         accent="claude"
         fold={foldOf('spend')}
         summary={
-          <>
-            <Text tabular weight="bold" color="success">
+          <Text tabular wrap="truncate-end">
+            <Text weight="bold" color="success">
               {money(s.costUsd)}
             </Text>
-            <Text dimColor tabular wrap="truncate-end">
-              {` · ${d.spend.today.toLowerCase()} ${money(s.today.usd)}`}
-            </Text>
-          </>
+            <Text dimColor>{` · ${d.spend.today.toLowerCase()} ${money(s.today.usd)}`}</Text>
+          </Text>
         }
       >
         <Hero value={money(s.costUsd)} label={d.spend.session} color="success" />
@@ -909,14 +907,10 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         accent="autoAccept"
         fold={foldOf('activity')}
         summary={
-          <>
-            <Text tabular weight="bold">
-              {dur(elapsed, u)}
-            </Text>
-            <Text dimColor tabular wrap="truncate-end">
-              {` · 🔧 ${s.toolCalls}`}
-            </Text>
-          </>
+          <Text tabular wrap="truncate-end">
+            <Text weight="bold">{dur(elapsed, u)}</Text>
+            <Text dimColor>{` · 🔧 ${s.toolCalls}`}</Text>
+          </Text>
         }
       >
         <Hero value={dur(elapsed, u)} label={d.activity.session} />

@@ -18,7 +18,7 @@ The pane speaks English by default, and Russian or Uzbek at the press of a butto
 - [Updating](#updating)
 - [The row above the prompt and `/spend`](#the-row-above-the-prompt-and-spend)
 - [The pane, section by section](#the-pane-section-by-section)
-  - [Spend](#spend) · [Context](#context) · [Limits](#limits) · [Activity](#activity) · [Skills](#skills) · [All time](#all-time)
+  - [Spend](#spend) · [Context](#context) · [Tips](#tips) · [Limits](#limits) · [Activity](#activity) · [Skills](#skills) · [All time](#all-time)
 - [The guild](#the-guild)
   - [Who is in it](#who-is-in-it)
   - [Actions and ranks](#actions-and-ranks)
@@ -122,6 +122,7 @@ its status, `💰 $6.84 · context 48%`.
 
 **`/spend`** does what the button does: it shows the pane if it is hidden and hides it if it is shown.
 `/spend lang en|ru|uz` switches the language (see [Languages](#languages)).
+`/spend tips reset` brings back the tips you hid (see [Tips](#tips)).
 `/spend sound on|off`, `/spend mascot on|off`, `/spend notify on|off` and `/spend demo` set up the
 [alarms](#alarms); the first three are also switches at the bottom of the pane (**🔊 Sound**, **🐾 Mascot**,
 **🔔 Alerts**, dim and struck through while off). Anything else after `/spend` prints the usage.
@@ -134,7 +135,7 @@ stays hidden in later sessions too, until you show it again.
 <img src="docs/images/pane-overview.png" width="300" align="right" alt="The whole pane: language switch, Spend, Context, Limits, Activity, Skills, All time and the guild">
 
 The pane is a column of cards, top to bottom: the **EN / RU / UZ** language switch (with an
-[Update button](#updating) on its left when a newer version is published), **Spend**, **Context**,
+[Update button](#updating) on its left when a newer version is published), **Spend**, **Context**, **Tips**,
 **Limits**, **Activity**, **Skills**, **All time**, a footnote, and the **Guild** at the bottom.
 
 **Folding a card.** A press on a card's title (▾ 💰 Spend) folds the card to that one line, with the few figures that
@@ -145,6 +146,7 @@ chat after opens the pane the same way.
 |---|---|
 | Spend | the session's cost · today's |
 | Context | how full it is · the cache's 🔥 / 🪵 / 🧊 |
+| Tips | the first tip's title |
 | Limits | each window with its share used |
 | Activity | the session's time · 🔧 tool calls |
 | Skills | ● on · ◐ by hand · ○ off, counted, and the most used skill with its count |
@@ -202,6 +204,42 @@ Under the figure is a row of buttons for what you can do about the context:
 | **🎯 Compact with focus** | Compacts with what you typed in the prompt box as the summary's focus, as `/compact <text>` does, e.g. *keep the plan and the open tasks*. The box is emptied. With an empty box it only says what to do. |
 | **⏹ Stop** | Stops Claude's current answer. Shown only while Claude is answering. |
 | **🧹 New conversation** | Starts over, as `/clear` does. It cannot be undone, so the first press only asks *Sure? Press again*; a second press within 5 seconds clears, otherwise the button goes back to how it was. |
+
+### Tips
+
+What to do about what the other cards show. Each tip comes from Claude Code's documentation
+([code.claude.com/docs](https://code.claude.com/docs/en/best-practices)) or a lesson of
+[Anthropic Academy](https://academy.claude.com/courses/claude-code-101), and links to it: **📖 Docs** opens the page,
+**🎓 Lesson** the lesson. The rules run in the pane on the figures it already has: nothing is fetched, no tokens are
+spent.
+
+The card shows up to three tips that fit the session now, the weightiest first:
+
+| Tip | When it shows | Links to |
+|---|---|---|
+| Drop the dead ends first | the context is 80% full or more | Checkpointing · *Steering long sessions* |
+| The prompt cache is about to expire | under 2 minutes of the cache left | Prompt caching |
+| New task or same one? (`/clear` or `/compact` with a focus) | the context is 50–79% full | Context window · *Context management* |
+| Limit at N% (the windows are shared by all models) | a rate limit is half used or more | Costs |
+| The cache went cold | the cache expired with 30% or more of the context in use | Prompt caching · *Context management* |
+| The last request cost $X: plan first | a request cost $0.50 or more and 3 times the average before it | Plan mode · *Explore → plan → code → commit* |
+| N edits in one turn | 15 or more Edit / Write calls in Claude's last turn | Plan before editing · *Verification skills* |
+| N file reads in the main conversation | 25 or more Read / Grep / Glob calls of Claude's own | Subagents · *Subagents* |
+| Opus for small changes | on an Opus model, $0.30 or more a turn, 2 edits or fewer in the last one | Model configuration |
+| The conversation starts at N% context | the context was 15% full or more after the first reply | Context window · *The CLAUDE.md file* |
+| N MCP tool calls | 20 or more calls of MCP tools | MCP · *MCP* |
+| A long session | 40 turns or more, or 2 hours | Best practices · *Steering long sessions* |
+| Skills are waiting | skills are installed, none used in 10 turns | Skills · *Introduction to agent skills* |
+| New to Claude Code? | your first three sessions | Best practices · *Claude Code 101* |
+
+When nothing in the session calls for a tip, the card shows one **worth knowing**, a different one each session: a
+CLAUDE.md that Claude follows, giving Claude a way to check itself, permission modes, hooks, plugins.
+
+- **✕** beside a tip hides it for good, in later sessions too. **Show hidden tips (N)** at the bottom of the card, or
+  `/spend tips reset`, brings every hidden tip back.
+- **More tips ›** shows the next ones when more than three fit.
+- The counts the tips weigh (reads, edits, MCP calls, the context at the start) start over with a new conversation
+  (`/clear`).
 
 ### Limits
 
@@ -594,7 +632,9 @@ The plugin keeps a few things in its own local storage in Claude Code:
 - how many times each skill has run in all sessions;
 - whether you want the pane shown;
 - the language you picked;
-- whether sounds, the mascot and alarm notifications are on.
+- whether sounds, the mascot and alarm notifications are on;
+- which cards are folded;
+- the tips you hid.
 
 The one file it writes is the project's `.claude/settings.local.json`, and only when you press a skill's on / off
 switch in the Skills card (see [Skills](#skills)).

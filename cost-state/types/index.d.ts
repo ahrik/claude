@@ -132,8 +132,14 @@ export type Actions = {
   isClearArmed: boolean
 }
 
+/** The pane's cards, each of which folds to one line. */
+export type CardId = 'spend' | 'ctx' | 'limits' | 'activity' | 'skills' | 'allTime'
+
+/** The cards folded to their line: kept across sessions. */
+export type Folded = Partial<Record<CardId, true>>
+
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded> }
   }
 }

@@ -40,6 +40,9 @@ export const levelColor = (percent: number): Color =>
 
 type Kids = { children?: RenderChildren }
 
+/** A card that folds: its address, whether it is folded now, what a press on its title does. */
+export type Fold = { id: string; isFolded: boolean; label: string; onToggle: () => unknown }
+
 /**
  * The pane's building blocks for one drawing, on the surface it is drawn on: the terminal
  * gets text bars and plain frames, the others filled bars, a soft card fill and big figures.
@@ -88,24 +91,50 @@ export function kit($: EngineInterface, e: RenderInput) {
     </Box>
   )
 
-  /** A section: a rounded frame in its accent, its icon and title on top. */
-  const Card = ({ icon, title, accent, children }: Kids & { icon: string; title: string; accent: Color }) => (
-    <Box
-      flexDirection="column"
-      borderStyle="round"
-      borderColor={accent}
-      backgroundColor={isTerminal ? undefined : 'rgba(127, 127, 127, 0.07)'}
-      paddingX={1}
-    >
+  /**
+   * A section: a rounded frame in its accent, its icon and title on top. With `fold`, a press on
+   * the title folds it to that one line, `summary` beside the title in place of its body.
+   */
+  const Card = ({ icon, title, accent, fold, summary, children }: Kids & { icon: string; title: string; accent: Color; fold?: Fold; summary?: RenderChildren }) => {
+    const isFolded = fold?.isFolded === true
+    const head = fold ? (
+      <Button key={`fold-${fold.id}`} label={`${fold.label} ${title}`} plain onPress={fold.onToggle}>
+        <Text dimColor>{isFolded ? '▸' : '▾'} </Text>
+        <Text>{icon} </Text>
+        <Text weight="bold" color={accent}>
+          {title}
+        </Text>
+      </Button>
+    ) : (
       <Box flexDirection="row" gap={1}>
         <Text>{icon}</Text>
         <Text weight="bold" color={accent}>
           {title}
         </Text>
       </Box>
-      {children}
-    </Box>
-  )
+    )
+    return (
+      <Box
+        flexDirection="column"
+        borderStyle="round"
+        borderColor={accent}
+        backgroundColor={isTerminal ? undefined : 'rgba(127, 127, 127, 0.07)'}
+        paddingX={1}
+      >
+        {isFolded ? (
+          <Box flexDirection="row" justifyContent="space-between" gap={1}>
+            <Box flexShrink={0}>{head}</Box>
+            <Box flexDirection="row" flexShrink={1} justifyContent="flex-end" overflow="hidden">
+              {summary}
+            </Box>
+          </Box>
+        ) : (
+          head
+        )}
+        {isFolded ? null : children}
+      </Box>
+    )
+  }
 
   return { Box, Button, Text, Svg, isTerminal, Meter, Row, Hero, Card }
 }

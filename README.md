@@ -308,6 +308,37 @@ of a session and after `/clear`.
 A skill that has run shows two counts beside it: **session / all time**, how many times it ran in this session and
 in all sessions. With none run yet, the card reads *"None used this session"*.
 
+#### 🔍 Find skills for this project
+
+**🔍 Find skills for this project**, at the top of the card, looks through the plugins of the marketplaces Claude
+Code knows (the ones `/plugin` lists, such as the official `claude-plugins-official`) for those that fit the project
+you are in, and lists them in a **For this project** group:
+
+1. The card reads what the project is made of: the names of the files and folders at its top and one level down
+   (`node_modules`, `.git`, build output and the like are skipped), how many files there are of each kind, and the
+   head of each manifest (`package.json` dependencies, `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml`,
+   `Gemfile`, `composer.json`, `pom.xml`, `build.gradle`, `Package.swift`, `pubspec.yaml`, `docker-compose.yml`,
+   `schema.prisma` and so on). Only these names, counts and heads go to the model, never a whole file.
+2. It reads the marketplaces' catalogs from Claude Code's own folder (`~/.claude/plugins`), less the plugins this
+   project already has: installed for you, installed for this project, or turned on in its settings.
+3. Haiku gets the catalog and what the project is made of, names the stack and picks up to 8 plugins, each with a
+   line on why it fits, in the pane's language. The card shows only plugins the catalogs really hold.
+
+The search costs a few cents, most of it the catalogs: with Anthropic's two marketplaces added, some 440 plugins
+make about 23,000 tokens of Haiku. It counts in the session's spend like any other request, and a second search
+within a few minutes reads the catalog from the prompt cache for a tenth of that.
+
+| Mark | Meaning |
+|---|---|
+| ◇ | a pick; the line under it says why it fits |
+| **+** | installs the plugin for this project alone, as `claude plugin install <name>@<marketplace> --scope local` in a terminal: it goes into the project's `.claude/settings.local.json`, which git does not share |
+| ✓ | installed from the card in this session |
+| **⟳ Turn them on now: /reload-plugins** | shows after an install, and brings the new plugin's skills into the session |
+
+A plugin that installs by running a command of its marketplace needs your yes, which the card never gives for you:
+the card names the command to run in a terminal instead. **🔍 Search again** looks again, for instance after you add
+a marketplace. The results last for the session.
+
 ### All time
 
 Totals over every session the plugin has seen, kept between sessions.
@@ -648,7 +679,8 @@ The plugin keeps a few things in its own local storage in Claude Code:
 - the tips you hid.
 
 The one file it writes is the project's `.claude/settings.local.json`, and only when you press a skill's on / off
-switch in the Skills card (see [Skills](#skills)).
+switch in the Skills card (see [Skills](#skills)). A plugin installed with **+** in that card is written there too,
+by `claude plugin install --scope local`.
 
 Everything else (this session's figures, the guild, actions, ranks, your title) belongs to the session and starts
 over in the next one.

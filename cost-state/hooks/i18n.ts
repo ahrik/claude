@@ -77,6 +77,30 @@ export type Dict = {
     writeFailed: string
     running: string
     runFailed: string
+    /** The 🔍 search for plugins that fit this project. `{e}` why it failed, `{s}` a plugin, `{c}` a command. */
+    find: {
+      button: string
+      hint: string
+      searching: string
+      group: string
+      stack: string
+      again: string
+      install: string
+      installing: string
+      reload: string
+      empty: string
+      failed: string
+      noMarketplaces: string
+      timedOut: string
+      emptyReply: string
+      badReply: string
+      installedToast: string
+      needsTerminal: string
+      installFailed: string
+      reloadFailed: string
+      /** The language the model writes its reasons in, named in English for it. */
+      modelLanguage: string
+    }
   }
   allTime: { title: string; spent: string; sessions: string; turns: string; tools: string; outputTokens: string }
   /** A card's title folds it to one line or opens it again: the press's name, before the title. */
@@ -255,6 +279,28 @@ const en: Dict = {
     writeFailed: 'Could not change .claude/settings.local.json: {e}',
     running: 'Running /{s}',
     runFailed: 'Could not run /{s}: {e}',
+    find: {
+      button: 'Find skills for this project',
+      hint: "Haiku reads the project and the marketplaces' plugins: a few cents a search",
+      searching: 'Looking for skills that fit this project…',
+      group: 'For this project',
+      stack: 'Stack',
+      again: 'Search again',
+      install: 'Install for this project',
+      installing: 'installing…',
+      reload: 'Turn them on now: /reload-plugins',
+      empty: 'Nothing in the known marketplaces fits this project',
+      failed: 'The search failed: {e}',
+      noMarketplaces: 'No marketplace is known yet: add one with /plugin',
+      timedOut: 'the model took too long',
+      emptyReply: 'the model gave no answer',
+      badReply: "the model's answer could not be read",
+      installedToast: '{s} is installed for this project: /reload-plugins turns it on',
+      needsTerminal: 'This plugin wants your yes: run {c} in a terminal',
+      installFailed: 'Could not install {s}: {e}',
+      reloadFailed: 'Could not run /reload-plugins: {e}',
+      modelLanguage: 'English',
+    },
   },
   allTime: {
     title: 'All time',
@@ -547,6 +593,28 @@ const ru: Dict = {
     writeFailed: 'Не удалось изменить .claude/settings.local.json: {e}',
     running: 'Запускаю /{s}',
     runFailed: 'Не удалось запустить /{s}: {e}',
+    find: {
+      button: 'Найти скиллы для этого проекта',
+      hint: 'Haiku смотрит проект и плагины маркетплейсов: несколько центов за поиск',
+      searching: 'Ищу скиллы под этот проект…',
+      group: 'Для проекта',
+      stack: 'Стек',
+      again: 'Искать заново',
+      install: 'Установить в этот проект',
+      installing: 'ставлю…',
+      reload: 'Включить сейчас: /reload-plugins',
+      empty: 'В известных маркетплейсах ничего не подошло',
+      failed: 'Поиск не удался: {e}',
+      noMarketplaces: 'Ни одного маркетплейса: добавьте через /plugin',
+      timedOut: 'модель не ответила вовремя',
+      emptyReply: 'модель ничего не ответила',
+      badReply: 'ответ модели не разобрать',
+      installedToast: '{s} установлен в этот проект: /reload-plugins включит его',
+      needsTerminal: 'Этому плагину нужно ваше подтверждение: выполните в терминале {c}',
+      installFailed: 'Не удалось установить {s}: {e}',
+      reloadFailed: 'Не удалось выполнить /reload-plugins: {e}',
+      modelLanguage: 'Russian',
+    },
   },
   allTime: {
     title: 'За всё время',
@@ -840,6 +908,28 @@ const uz: Dict = {
     writeFailed: '.claude/settings.local.json ni oʻzgartirib boʻlmadi: {e}',
     running: '/{s} ishga tushirilmoqda',
     runFailed: '/{s} ni ishga tushirib boʻlmadi: {e}',
+    find: {
+      button: 'Bu loyiha uchun skillarni topish',
+      hint: 'Haiku loyihani va marketpleys plaginlarini koʻradi: qidiruv bir necha sent',
+      searching: 'Bu loyihaga mos skillar qidirilmoqda…',
+      group: 'Loyiha uchun',
+      stack: 'Stek',
+      again: 'Qayta qidirish',
+      install: 'Bu loyihaga oʻrnatish',
+      installing: 'oʻrnatilmoqda…',
+      reload: 'Hozir yoqish: /reload-plugins',
+      empty: 'Maʼlum marketpleyslarda bu loyihaga mos narsa topilmadi',
+      failed: 'Qidiruv bajarilmadi: {e}',
+      noMarketplaces: 'Hali birorta marketpleys yoʻq: /plugin orqali qoʻshing',
+      timedOut: 'model oʻz vaqtida javob bermadi',
+      emptyReply: 'model javob bermadi',
+      badReply: 'model javobini oʻqib boʻlmadi',
+      installedToast: '{s} bu loyihaga oʻrnatildi: /reload-plugins uni yoqadi',
+      needsTerminal: 'Bu plagin sizning roziligingizni soʻraydi: terminalda {c} ni bajaring',
+      installFailed: '{s} ni oʻrnatib boʻlmadi: {e}',
+      reloadFailed: '/reload-plugins ni bajarib boʻlmadi: {e}',
+      modelLanguage: 'Uzbek (Latin script)',
+    },
   },
   allTime: {
     title: 'Hamma vaqt',

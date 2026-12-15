@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
-import type { CardId, Lang, SkillEntry, SkillScope, SkillUse, Stats, TipId, Totals } from '../types'
+import type { CardId, FinderPick, Lang, SkillEntry, SkillScope, SkillUse, Stats, TipId, Totals } from '../types'
 import { addFx, checkAlerts, checkTurnCost, hhmm, loadPrefs, noteSurface, playing, readAlerts, readPrefs, setPref } from './alerts'
 import type { Before } from './alerts'
 import { compactNow, compactWithFocus, noteTurnDone, noteTurnStart, pressClear, readActions, stopTurn } from './actions'
@@ -13,6 +13,7 @@ import type { Level } from './fx'
 import { moodOf, MASCOT_H, MASCOT_W } from './mascot-art'
 import { asLang, DEFAULT_LANG, DICTS, isLang, LANG_KEY, LANGS } from './i18n'
 import { GROUPS, isGroupOpen, loadCatalog, readCatalog, runSkill, setSkillOn, toggleGroup } from './skills'
+import { findForProject, installPick, readFinder, reloadPlugins } from './finder'
 import type { Dict } from './i18n'
 import { dur, kit, levelColor, money, short, tok } from './ui'
 import type { Fold } from './ui'
@@ -943,6 +944,87 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       </Box>
     )
   }
+  // 🔍: plugins of the known marketplaces that fit this project, picked by Haiku; + installs one
+  // for this project alone, /reload-plugins brings its skills in.
+  const fnd = await readFinder($)
+  const wf = ws.find
+  const findButton = (label: string) =>
+    fnd.state === 'running' ? (
+      <Text dimColor wrap="truncate-end">{`🔍 ${wf.searching}`}</Text>
+    ) : (
+      <Button key="skills-find" label={wf.button} plain onPress={() => findForProject($, d).catch(() => undefined)}>
+        <Text color="claude" wrap="truncate-end">{`🔍 ${label}`}</Text>
+      </Button>
+    )
+  const pickRow = (p: FinderPick) => {
+    const isInstalled = fnd.installed.includes(p.id)
+    const isInstalling = fnd.installing === p.id
+    const where = p.marketplace === 'claude-plugins-official' ? '' : `@${p.marketplace}`
+    return (
+      <Box flexDirection="column">
+        <Box flexDirection="row" justifyContent="space-between" gap={1}>
+          <Box flexDirection="row" flexShrink={1}>
+            <Text color={isInstalled ? 'success' : 'claude'}>{isInstalled ? '✓ ' : '◇ '}</Text>
+            <Text wrap="truncate-end">{short(p.name, nameW)}</Text>
+            {where ? (
+              <Text dimColor wrap="truncate-end">
+                {where}
+              </Text>
+            ) : null}
+          </Box>
+          <Box flexDirection="row" flexShrink={0}>
+            {isInstalled ? null : isInstalling ? (
+              <Text dimColor>{wf.installing}</Text>
+            ) : (
+              <Button key={`finder-install-${p.id}`} label={`${wf.install}: ${p.id}`} plain dimColor={fnd.installing !== undefined} onPress={() => installPick($, p, d).catch(() => undefined)}>
+                <Text color="claude">+</Text>
+              </Button>
+            )}
+          </Box>
+        </Box>
+        {p.why ? (
+          <Box paddingLeft={2}>
+            <Text dimColor size="caption">
+              {p.why}
+            </Text>
+          </Box>
+        ) : null}
+      </Box>
+    )
+  }
+  const finderPart =
+    fnd.state === 'idle' || (fnd.state === 'running' && fnd.picks.length === 0 && fnd.error === undefined) ? (
+      <Box flexDirection="column">
+        {findButton(wf.button)}
+        {fnd.state === 'idle' ? (
+          <Text dimColor size="caption">
+            {wf.hint}
+          </Text>
+        ) : null}
+      </Box>
+    ) : (
+      <Box flexDirection="column">
+        {groupHead('finder', wf.group, fnd.picks.length)}
+        {isGroupOpen(cat, 'finder') ? (
+          <Box flexDirection="column">
+            {fnd.stack.length > 0 ? (
+              <Text dimColor size="caption">
+                {`${wf.stack}: ${fnd.stack.join(' · ')}`}
+              </Text>
+            ) : null}
+            {fnd.state === 'failed' && fnd.error ? <Text color="warning">{wf.failed.replace('{e}', fnd.error)}</Text> : null}
+            {fnd.state === 'done' && fnd.picks.length === 0 ? <Text dimColor>{wf.empty}</Text> : null}
+            {fnd.picks.map(pickRow)}
+            {fnd.needsReload ? (
+              <Button key="finder-reload" label={wf.reload} plain onPress={() => reloadPlugins($, d).catch(() => undefined)}>
+                <Text color="success">{`⟳ ${wf.reload}`}</Text>
+              </Button>
+            ) : null}
+            {findButton(wf.again)}
+          </Box>
+        ) : null}
+      </Box>
+    )
   const skillsBody = (
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between" gap={1}>
@@ -965,6 +1047,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       ) : (
         <Text dimColor>{ws.none}</Text>
       )}
+      {finderPart}
       {cat.isLoaded && cat.skills.length === 0 ? <Text dimColor>{ws.empty}</Text> : null}
       {GROUPS.map(groupOf)}
       {others.length > 0 ? (

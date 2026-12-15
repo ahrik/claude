@@ -181,6 +181,34 @@ export type Catalog = {
   open: Record<string, boolean>
 }
 
+/** A plugin of a marketplace that the Skills card's 🔍 found for this project. */
+export type FinderPick = {
+  /** `<name>@<marketplace>`, what `claude plugin install` takes. */
+  id: string
+  name: string
+  marketplace: string
+  /** The marketplace's own words about it. */
+  description: string
+  /** Why it fits this project, in the pane's language. */
+  why: string
+}
+
+/** The Skills card's search for plugins that fit this project, and what came of it. */
+export type Finder = {
+  state: 'idle' | 'running' | 'done' | 'failed'
+  /** The project's languages, frameworks and tools, as the model named them. */
+  stack: string[]
+  picks: FinderPick[]
+  /** Why the search failed, short. */
+  error?: string
+  /** The pick being installed now. */
+  installing?: string
+  /** The picks installed from the card in this session. */
+  installed: string[]
+  /** A pick was installed: `/reload-plugins` brings its skills into this session. */
+  needsReload: boolean
+}
+
 /**
  * A tip of the Tips card. The situational ones show while their situation lasts; the `learn*`
  * ones take turns when nothing in the session calls for a tip.
@@ -228,6 +256,6 @@ export type TipsState = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; order: Shaped<CardOrder>; catalog: Shaped<Catalog>; tips: Shaped<TipsState> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; order: Shaped<CardOrder>; catalog: Shaped<Catalog>; tips: Shaped<TipsState>; finder: Shaped<Finder> }
   }
 }

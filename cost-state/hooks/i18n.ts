@@ -36,7 +36,7 @@ export type Dict = {
   context: string
   /** Units of a span: seconds, minutes, hours, as suffixes. */
   unit: { s: string; m: string; h: string }
-  limit: { five_hour: string; seven_day: string; spend_limit: string }
+  limit: { five_hour: string; seven_day: string; seven_day_fable: string; spend_limit: string }
 
   spend: { title: string; session: string; lastRequest: string; perTurn: string; today: string }
   ctx: {
@@ -239,7 +239,7 @@ const en: Dict = {
   hideSpend: 'Hide spend',
   context: 'context',
   unit: { s: 's', m: 'm', h: 'h' },
-  limit: { five_hour: '5 h', seven_day: '7 days', spend_limit: 'budget' },
+  limit: { five_hour: '5 h', seven_day: '7 days', seven_day_fable: 'Fable · 7 days', spend_limit: 'budget' },
 
   spend: { title: 'Spend', session: 'this session', lastRequest: 'Last request', perTurn: 'Average per turn', today: 'Today' },
   ctx: {
@@ -547,7 +547,7 @@ const ru: Dict = {
   hideSpend: 'Скрыть расходы',
   context: 'контекст',
   unit: { s: 'с', m: 'м', h: 'ч' },
-  limit: { five_hour: '5 ч', seven_day: '7 дн', spend_limit: 'бюджет' },
+  limit: { five_hour: '5 ч', seven_day: '7 дн', seven_day_fable: 'Fable · 7 дн', spend_limit: 'бюджет' },
 
   spend: { title: 'Расходы', session: 'за сессию', lastRequest: 'Последний запрос', perTurn: 'В среднем за ход', today: 'Сегодня' },
   ctx: {
@@ -862,7 +862,7 @@ const uz: Dict = {
   hideSpend: 'Xarajatlarni yashirish',
   context: 'kontekst',
   unit: { s: ' s', m: ' daq', h: ' soat' },
-  limit: { five_hour: '5 soat', seven_day: '7 kun', spend_limit: 'byudjet' },
+  limit: { five_hour: '5 soat', seven_day: '7 kun', seven_day_fable: 'Fable · 7 kun', spend_limit: 'byudjet' },
 
   spend: { title: 'Xarajatlar', session: 'sessiya uchun', lastRequest: 'Oxirgi soʻrov', perTurn: 'Bir navbatga oʻrtacha', today: 'Bugun' },
   ctx: {

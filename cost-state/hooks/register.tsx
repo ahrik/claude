@@ -7,6 +7,7 @@ import type { Before } from './alerts'
 import { compactNow, compactWithFocus, noteTurnDone, noteTurnStart, pressClear, readActions, stopTurn } from './actions'
 import { crewAnswered, crewPrompt, crewRow, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
 import { loadFolded, readFolded, toggleFold } from './fold'
+import { askFable, FABLE_KIND, readFable, withFable } from './plan'
 import { isDefaultOrder, loadOrder, moveCard, readOrder, resetOrder, toggleOrdering } from './order'
 import { cacheSvg, coinsSvg, CTX_AT, flaskSvg, hourglassSvg, levelOf, levelRank, LIMIT_AT, runeSvg, vialSvg } from './fx'
 import type { Level } from './fx'
@@ -74,7 +75,7 @@ const dayOf = (ms: number) => {
 }
 
 const limitName = (d: Dict, kind: string) =>
-  kind === 'five_hour' || kind === 'seven_day' || kind === 'spend_limit' ? d.limit[kind] : kind
+  kind === 'five_hour' || kind === 'seven_day' || kind === 'seven_day_fable' || kind === 'spend_limit' ? d.limit[kind] : kind
 
 // ---------- cross-session totals, kept in $.store ----------
 
@@ -120,6 +121,7 @@ async function loadTotals($: EngineInterface) {
 /** Takes the engine's figures; adds any new cost to the cross-session totals. */
 async function measure($: EngineInterface, u: SessionUsage | SessionMeasureInput) {
   const now = await $.clock.now()
+  const fable = await readFable($).catch(() => undefined)
   let gained = 0
   let before: Before = {}
   await update($, stats, s => {
@@ -141,17 +143,34 @@ async function measure($: EngineInterface, u: SessionUsage | SessionMeasureInput
       cacheWarm: u.promptCache?.isWarm,
       cacheTtl: u.promptCache?.ttl,
       cacheExpiresAt: u.promptCache?.expiresAt,
-      rateLimits: (u.rateLimits ?? []).map((r) => ({
-        kind: r.kind,
-        percentUsed: r.percentUsed,
-        resetsAt: r.resetsAt,
-      })),
+      // The engine's windows, then the week's Fable limit the usage endpoint told.
+      rateLimits: withFable(
+        (u.rateLimits ?? []).map((r) => ({
+          kind: r.kind,
+          percentUsed: r.percentUsed,
+          resetsAt: r.resetsAt,
+        })),
+        fable,
+      ),
     }
   })
   if (gained > 0) await bump($, { usd: gained })
   await showStatus($)
   await checkAlerts($, await read($, stats), before, await dictNow($)).catch(() => undefined)
   await armCache($).catch(() => undefined)
+}
+
+/**
+ * Asks the account for the week's Fable limit (at most once in five minutes) and, when it moved,
+ * puts it among the limits and lets the alarms look at it. Never holds anything up, never fails.
+ */
+function refreshFable($: EngineInterface) {
+  void (async () => {
+    if (!(await askFable($))) return
+    const fable = await readFable($)
+    await update($, stats, s => ({ ...s, rateLimits: withFable(s.rateLimits.filter(l => l.kind !== FABLE_KIND), fable) }))
+    await checkAlerts($, await read($, stats), {}, await dictNow($))
+  })().catch(() => undefined)
 }
 
 // ---------- the prompt cache's last minute and its going cold ----------
@@ -347,6 +366,8 @@ export const register: Register = on => {
     void loadCatalog($).catch(() => undefined)
     // A newer published version shows a button in the pane; the look never holds up the start.
     startUpdateChecks($)
+    // The week's Fable limit comes from the account, not the engine; the look never holds up the start.
+    refreshFable($)
 
     ticker?.cancel()
     ticker = $.clock.every(15_000, () => {
@@ -527,6 +548,7 @@ export const register: Register = on => {
       await measure($, fresh)
       await update($, stats, s => ({ ...s, lastTurnUsd: Math.max(0, s.costUsd - s.turnStartUsd) }))
       await checkTurnCost($, await read($, stats)).catch(() => undefined)
+      refreshFable($)
       const model = await $.session.model().catch(() => undefined)
       await noteTipTurnDone($, (await read($, stats)).ctxPercent, model).catch(() => undefined)
     }

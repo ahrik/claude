@@ -20,6 +20,14 @@ export type SkillUse = {
 
 export type Limit = { kind: string; percentUsed: number; resetsAt?: string }
 
+/** What the account's usage endpoint told beyond the engine's windows. */
+export type PlanLimits = {
+  /** When the endpoint was last asked, in `$.clock.now()`'s ms; 0 before the first time. */
+  askedAt: number
+  /** The week's limit for Fable alone, where the plan has one. */
+  fable?: Limit
+}
+
 export type Stats = {
   startedAt: number
   now: number
@@ -256,6 +264,6 @@ export type TipsState = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; order: Shaped<CardOrder>; catalog: Shaped<Catalog>; tips: Shaped<TipsState>; finder: Shaped<Finder> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; order: Shaped<CardOrder>; catalog: Shaped<Catalog>; tips: Shaped<TipsState>; finder: Shaped<Finder>; plan: Shaped<PlanLimits> }
   }
 }

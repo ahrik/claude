@@ -132,7 +132,7 @@ export const hhmm = (iso?: string) => {
 }
 
 const limitName = (d: Dict, kind: string) =>
-  kind === 'five_hour' || kind === 'seven_day' || kind === 'spend_limit' ? d.limit[kind] : kind
+  kind === 'five_hour' || kind === 'seven_day' || kind === 'seven_day_fable' || kind === 'spend_limit' ? d.limit[kind] : kind
 
 /** A line on the bar lasts a minute at most: each measure while critical puts it back up. */
 const HOLD_MS = 60_000

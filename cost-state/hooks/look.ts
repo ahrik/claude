@@ -1,0 +1,120 @@
+import type { Level } from '../types'
+import { CTX_AT, levelOf } from './fx'
+
+/**
+ * The pane's look off the terminal, after Apple's: the system colors, the tinted icon tiles of a
+ * settings list, an activity ring for the context and capsule bars for the levels. No import of
+ * 'claude-code', so a gallery script can draw these too.
+ */
+
+/**
+ * Apple's system colors. The surface does not say whether its theme is dark or light, so these are
+ * the dark-appearance values, which still read on a light ground.
+ */
+export const APPLE = {
+  green: '#30D158',
+  orange: '#FF9F0A',
+  red: '#FF453A',
+  blue: '#0A84FF',
+  indigo: '#5E5CE6',
+  purple: '#BF5AF2',
+  yellow: '#FFD60A',
+  teal: '#40C8E0',
+  gray: '#8E8E93',
+} as const
+
+export type Tint = keyof typeof APPLE
+
+/** A card's soft fill and its all-but-invisible edge, the track under a bar, a selected segment. */
+export const SURFACE = {
+  card: 'rgba(127, 127, 127, 0.09)',
+  edge: 'rgba(127, 127, 127, 0.16)',
+  track: 'rgba(120, 120, 128, 0.28)',
+  segment: 'rgba(120, 120, 128, 0.16)',
+  selected: 'rgba(127, 127, 127, 0.30)',
+} as const
+
+/** Green while there is room, orange past half, red near the end: the hex of `levelColor`. */
+export const levelTone = (percent: number) => (percent >= 80 ? APPLE.red : percent >= 50 ? APPLE.orange : APPLE.green)
+
+// ---------- icon tiles ----------
+
+/** A white glyph on a 20×20 grid: stroked lines, or a filled shape. */
+type Glyph = { d: string; isFilled?: boolean }
+
+export const GLYPHS = {
+  dollar: {
+    d: 'M12.6 6.6c-.6-.8-1.6-1.3-2.7-1.3-1.5 0-2.7.8-2.7 2.1 0 2.9 5.6 1.6 5.6 4.6 0 1.3-1.2 2.3-2.8 2.3-1.1 0-2.2-.5-2.8-1.3M10 3.6v12.8',
+  },
+  gauge: { d: 'M4.4 14a6.2 6.2 0 1 1 11.2 0M10 10.6l2.8-3' },
+  bulb: { d: 'M8 15.2h4M8.6 17.2h2.8M10 3a4.6 4.6 0 0 0-2.7 8.3c.4.3.7.8.7 1.3v.6h4v-.6c0-.5.3-1 .7-1.3A4.6 4.6 0 0 0 10 3z' },
+  hourglass: {
+    d: 'M6.4 3.5h7.2M6.4 16.5h7.2M7.5 3.5v2.1c0 1.4 2.5 2.9 2.5 4.4s-2.5 3-2.5 4.4v2.1M12.5 3.5v2.1c0 1.4-2.5 2.9-2.5 4.4s2.5 3 2.5 4.4v2.1',
+  },
+  bolt: { d: 'M11.2 2.6 4.9 11.1h4.4l-1 6.3 6.8-8.5H10.7z', isFilled: true },
+  sparkles: { d: 'M9 3.2l1.5 4.3 4.3 1.5-4.3 1.5L9 14.8l-1.5-4.3L3.2 9l4.3-1.5zM15 12.6l.7 1.7 1.7.7-1.7.7-.7 1.7-.7-1.7-1.7-.7 1.7-.7z', isFilled: true },
+  chart: { d: 'M5 16v-5M10 16V4.5M15 16V8' },
+  shield: { d: 'M10 3.2l5.6 2v4.4c0 3.4-2.3 6-5.6 7.6-3.3-1.6-5.6-4.2-5.6-7.6V5.2z' },
+} as const satisfies Record<string, Glyph>
+
+export type GlyphName = keyof typeof GLYPHS
+
+/** A rounded square in a system color with a white glyph: a settings list's icon. */
+export function tileSvg(tint: Tint, glyph: GlyphName) {
+  const g: Glyph = GLYPHS[glyph]
+  const mark = g.isFilled
+    ? `<path d="${g.d}" fill="#fff"/>`
+    : `<path d="${g.d}" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect width="20" height="20" rx="5" fill="${APPLE[tint]}"/>${mark}</svg>`
+}
+
+// ---------- the context ring ----------
+
+const RING_R = 15
+const RING_C = 2 * Math.PI * RING_R
+
+const dash = (pct: number) => {
+  const on = (Math.max(0, Math.min(100, pct)) / 100) * RING_C
+  return `${on.toFixed(2)} ${RING_C.toFixed(2)}`
+}
+
+/** How fast a level breathes: calm and notice hold still, warn breathes, critical pulses. */
+const BREATH: Record<Level, number | undefined> = { calm: undefined, notice: undefined, warn: 1.6, critical: 0.8 }
+
+export type RingOptions = {
+  /** The share used before a compaction: the ring winds back from there, once. */
+  from?: number
+}
+
+/**
+ * An activity ring, 40×40 units: the arc is the share of the context used, from twelve o'clock,
+ * green, then orange past half, red near the end. Warn breathes, critical pulses; `from` winds
+ * the arc back down from an older share, as after a compaction.
+ */
+export function ringSvg(pct: number, opt: RingOptions = {}) {
+  const level = levelOf(pct, CTX_AT)
+  const color = levelTone(pct)
+  const breath = BREATH[level]
+  const wind =
+    opt.from !== undefined && opt.from !== pct
+      ? `<animate attributeName="stroke-dasharray" values="${dash(opt.from)};${dash(opt.from)};${dash(pct)}" keyTimes="0;0.15;1" dur="1.6s" fill="freeze"/>`
+      : ''
+  const pulse = breath ? `<animate attributeName="opacity" values="1;0.45;1" dur="${breath}s" repeatCount="indefinite"/>` : ''
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">` +
+    `<circle cx="20" cy="20" r="${RING_R}" fill="none" stroke="${color}" stroke-opacity="0.22" stroke-width="5.5"/>` +
+    `<circle cx="20" cy="20" r="${RING_R}" fill="none" stroke="${color}" stroke-width="5.5" stroke-linecap="round" ` +
+    `stroke-dasharray="${dash(pct)}" transform="rotate(-90 20 20)">${wind}${pulse}</circle>` +
+    `</svg>`
+  )
+}
+
+// ---------- capsule bars ----------
+
+/** A level as a capsule `w`×6 units: a gray track, the filled share in `color` with round ends. */
+export function capsuleSvg(pct: number, color: string, w = 100) {
+  const full = (Math.max(0, Math.min(100, pct)) / 100) * w
+  // A sliver under the capsule's own roundness still shows as a dot.
+  const fill = full <= 0 ? '' : `<rect width="${Math.max(6, full).toFixed(2)}" height="6" rx="3" fill="${color}"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 6" preserveAspectRatio="none"><rect width="${w}" height="6" rx="3" fill="${SURFACE.track}"/>${fill}</svg>`
+}

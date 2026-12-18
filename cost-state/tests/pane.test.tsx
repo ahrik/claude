@@ -408,14 +408,14 @@ test('a session started from this one joins the guild as an envoy, comes back an
   expect(g.sprites).toBe(2)
   expect(g.texts).toContain('Облик по рангу')
   expect(g.texts).toContain('· envoy')
-  expect(g.texts).toContain('⚔ 1 on a quest')
+  expect(g.texts).toContain('1 on a quest')
 
   const note = 'The session "Облик по рангу" you started (local_e1) finished a turn. It reported: "done".'
   const row = (text: string) => ({ type: 'user' as const, role: 'user' as const, content: [{ type: 'text' as const, text }] })
   // A quote of the app's note, read back from a tool, brings no one back.
   await $.session.append({ message: row(note), door: 'tool-result', origin: { kind: 'tool', tool: 'Bash' }, uuid: 'r1' })
   await $.turn.complete(turn)
-  expect((await guildText()).texts).toContain('⚔ 1 on a quest')
+  expect((await guildText()).texts).toContain('1 on a quest')
   // The app's own note that it ended a turn brings it back.
   await $.session.append({ message: row(note), door: 'delivery', origin: { kind: 'task-notification' }, uuid: 'r2' })
   await $.turn.complete(turn)
@@ -427,7 +427,7 @@ test('a session started from this one joins the guild as an envoy, comes back an
   await $.tool.call({ tool: 'SendMessage', to: 'local_e1', message: 'и ещё' })
   await $.turn.complete(turn)
   g = await guildText()
-  expect(g.texts).toContain('⚔ 1 on a quest')
+  expect(g.texts).toContain('1 on a quest')
 })
 
 // ---------- the languages ----------

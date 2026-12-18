@@ -6,6 +6,7 @@ import { addFx, playing, readAlerts } from './alerts'
 import { confettiSvg, fallSvg, levelUpFx, withFx } from './fx'
 import { fill, say, VERB } from './i18n'
 import type { Dict } from './i18n'
+import { APPLE, levelTone } from './look'
 import { heroLine, rankIndex, rankMark, rankOf, thinkLine, titleIndex, waitLine } from './lines'
 import { emojiOf, ENVOY, spriteSvg } from './sprites'
 import { kit, levelColor, short } from './ui'
@@ -40,6 +41,17 @@ const STATUS_COLOR: Record<HeroStatus, string> = {
   completed: 'success',
   failed: 'error',
   killed: 'error',
+}
+
+/** The same, in Apple's system colors, where the pane draws sprites. */
+const STATUS_TONE: Record<HeroStatus, string> = {
+  pending: APPLE.orange,
+  running: APPLE.blue,
+  waiting: APPLE.orange,
+  idle: APPLE.gray,
+  completed: APPLE.green,
+  failed: APPLE.red,
+  killed: APPLE.red,
 }
 
 const isActive = (s: HeroStatus) => s === 'running' || s === 'pending' || s === 'waiting'
@@ -348,7 +360,7 @@ export async function renderCrew(
   isWorkingNow: boolean,
   maxRows?: number,
 ) {
-  const { Box, Text, Svg, Meter, isTerminal } = kit($, e)
+  const { Box, Text, Svg, Meter, Tile, isTerminal } = kit($, e)
   const c = await read($, crew)
   const isWorking = isWorkingNow || c.main.isWorking
   const fx = await readAlerts($).catch(() => undefined)
@@ -390,15 +402,36 @@ export async function renderCrew(
   const tree = (
     <Box flexDirection="column">
       {confetti}
-      <Box flexDirection="row" justifyContent="space-between">
-        <Text weight="bold" color="claude">
-          🛡 {d.guild}
-        </Text>
-        <Box flexDirection="row" gap={1} flexShrink={0}>
-          {inPlay > 0 && <Text color="claude">⚔ {fill(d.onQuest, inPlay)}</Text>}
-          {done > 0 && <Text color="success">🏆 {done}</Text>}
+      {withSprites ? (
+        <Box flexDirection="row" justifyContent="space-between">
+          <Box flexDirection="row" gap={1} alignItems="center">
+            <Tile icon="🛡" tint="purple" glyph="shield" />
+            <Text weight="semibold">{d.guild}</Text>
+          </Box>
+          <Box flexDirection="row" gap={1} flexShrink={0}>
+            {inPlay > 0 && (
+              <Text color={APPLE.blue} size="footnote">
+                {fill(d.onQuest, inPlay)}
+              </Text>
+            )}
+            {done > 0 && (
+              <Text color={APPLE.green} size="footnote">
+                🏆 {done}
+              </Text>
+            )}
+          </Box>
         </Box>
-      </Box>
+      ) : (
+        <Box flexDirection="row" justifyContent="space-between">
+          <Text weight="bold" color="claude">
+            🛡 {d.guild}
+          </Text>
+          <Box flexDirection="row" gap={1} flexShrink={0}>
+            {inPlay > 0 && <Text color="claude">⚔ {fill(d.onQuest, inPlay)}</Text>}
+            {done > 0 && <Text color="success">🏆 {done}</Text>}
+          </Box>
+        </Box>
+      )}
       {heroes.map(hero => {
         const isOn = isActive(hero.status)
         const isMain = hero.id === 'main'
@@ -412,10 +445,10 @@ export async function renderCrew(
         const isLevelUp = plays.includes('levelUp')
         const isFalling = plays.includes('fall')
         const rank = `· ${rankName}${isLevelUp ? ' ⬆' : ''}`
-        const color = STATUS_COLOR[hero.status]
+        const color = withSprites ? STATUS_TONE[hero.status] : STATUS_COLOR[hero.status]
         const hp =
           hero.ctxPercent === undefined ? null : (
-            <Meter percent={100 - hero.ctxPercent} width={hpW} color={levelColor(hero.ctxPercent)} />
+            <Meter percent={100 - hero.ctxPercent} width={hpW} color={withSprites ? levelTone(hero.ctxPercent) : levelColor(hero.ctxPercent)} />
           )
 
         if (withSprites && Svg) {

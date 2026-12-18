@@ -9,7 +9,8 @@ import { crewAnswered, crewPrompt, crewRow, crewStart, crewTool, crewToolDone, c
 import { loadFolded, readFolded, toggleFold } from './fold'
 import { askFable, FABLE_KIND, leftOf, readFable, withFable } from './plan'
 import { isDefaultOrder, loadOrder, moveCard, readOrder, resetOrder, toggleOrdering } from './order'
-import { cacheSvg, coinsSvg, CTX_AT, flaskSvg, hourglassSvg, levelOf, levelRank, LIMIT_AT, runeSvg, vialSvg } from './fx'
+import { cacheSvg, coinsSvg, CTX_AT, levelOf, levelRank, LIMIT_AT, runeSvg } from './fx'
+import { APPLE, levelTone, ringSvg, SURFACE } from './look'
 import type { Level } from './fx'
 import { moodOf, MASCOT_H, MASCOT_W } from './mascot-art'
 import { asLang, DEFAULT_LANG, DICTS, isLang, LANG_KEY, LANGS } from './i18n'
@@ -594,7 +595,7 @@ export const register: Register = on => {
 type Layout = 'scroll' | 'float' | 'flow'
 
 async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
-  const { Box, Button, Text, Svg, Link, Card, Hero, Meter, Row, isTerminal } = kit($, e)
+  const { Box, Button, Text, Svg, Link, Card, Hero, Meter, Ring, Row, isTerminal } = kit($, e)
   const s = await read($, stats)
   const a = await readAlerts($)
   const act = await readActions($)
@@ -623,7 +624,10 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     .slice(0, 3)
   const elapsed = s.startedAt > 0 && s.now > 0 ? s.now - s.startedAt : 0
   const ctxColor = s.ctxPercent === undefined ? 'inactive' : levelColor(s.ctxPercent)
-  const Pair = ({ a, b }: { a: [string, string]; b: [string, string] }) => (
+  const Pair = ({ a, b }: { a: [string, string]; b: [string, string] }) =>
+    isDrawn ? (
+      <Row k={`${a[0]} · ${b[0]}`} v={`${a[1]} · ${b[1]}`} />
+    ) : (
     <Box flexDirection="row">
       <Box width="50%" flexDirection="column" paddingRight={1}>
         <Row k={a[0]} v={a[1]} />
@@ -632,7 +636,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         <Row k={b[0]} v={b[1]} />
       </Box>
     </Box>
-  )
+    )
 
   // A card folded by a press on its title stays folded in the sessions after.
   const folded = await readFolded($)
@@ -710,13 +714,29 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     )
 
   // The language control: the one spoken now stands out, the others are a press away.
-  const langButtons = LANGS.map(l => (
+  const langPlain = LANGS.map(l => (
     <Button key={`lang-${l}`} label={DICTS[l].name} plain onPress={() => setLang($, l)}>
       <Text color={l === spoken ? 'claude' : undefined} weight={l === spoken ? 'bold' : 'regular'} dimColor={l !== spoken}>
         {l.toUpperCase()}
       </Text>
     </Button>
   ))
+  // Off the terminal, a segmented control: a gray track, the language spoken now on a lighter segment.
+  const langButtons = isTerminal
+    ? langPlain
+    : [
+        <Box flexDirection="row" borderStyle="round" borderColor={SURFACE.segment} backgroundColor={SURFACE.segment}>
+          {LANGS.map(l => (
+            <Box paddingX={1} backgroundColor={l === spoken ? SURFACE.selected : undefined}>
+              <Button key={`lang-${l}`} label={DICTS[l].name} plain onPress={() => setLang($, l)}>
+                <Text weight={l === spoken ? 'semibold' : 'regular'} dimColor={l !== spoken} size="footnote">
+                  {l.toUpperCase()}
+                </Text>
+              </Button>
+            </Box>
+          ))}
+        </Box>,
+      ]
   const langs =
     updateBox === null ? (
       <Box flexDirection="row" justifyContent="flex-end" gap={1}>
@@ -745,8 +765,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         gap={1}
         alignItems="center"
         borderStyle="round"
-        borderColor="error"
-        backgroundColor={isTerminal ? undefined : bannerLevel === 'critical' ? 'rgba(255, 45, 45, 0.14)' : 'rgba(229, 83, 75, 0.08)'}
+        borderColor={isTerminal ? 'error' : 'rgba(255, 69, 58, 0.35)'}
+        backgroundColor={isTerminal ? undefined : bannerLevel === 'critical' ? 'rgba(255, 69, 58, 0.18)' : 'rgba(255, 69, 58, 0.10)'}
         paddingX={1}
       >
         {isDrawn && Svg ? (
@@ -757,7 +777,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           <Text color="error">⚠</Text>
         )}
         <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-          <Text weight="bold" color="error" wrap="truncate-end">
+          <Text weight={isTerminal ? 'bold' : 'semibold'} color={isTerminal ? 'error' : APPLE.red} wrap="truncate-end">
             {ctxAlarm
               ? fill(a.ctx === 'critical' ? d.fx.bannerCtxCritical : d.fx.bannerCtxWarn, { n: s.ctxPercent ?? 0 })
               : fill(d.fx.bannerLimit, { w: limitName(d, limitAlarm?.r.kind ?? ''), n: limitAlarm?.r.percentUsed ?? 0 })}
@@ -778,27 +798,23 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       </Box>
     )
 
-  // The context: a flask of mana by the big figure, a vial of it in the bar's place.
+  // The context: an activity ring by the big figure, its arc the share used; a bar on the terminal.
   const restoring = playing(a, now, 'restore')[0]
-  const vialCols = Math.max(6, barW - 6)
-  const vialPx = Math.min(vialCols * 7, 224)
   const ctxFigure =
-    s.ctxPercent === undefined ? null : isDrawn && Svg ? (
+    s.ctxPercent === undefined ? null : isDrawn ? (
       <Box flexDirection="row" gap={1} alignItems="center">
-        <Box flexShrink={0} width={5} height={3} justifyContent="center" alignItems="center">
-          <Svg
-            source={flaskSvg(s.ctxPercent, restoring?.from !== undefined ? { from: restoring.from } : {})}
-            alt={`${s.ctxPercent}%`}
-            width={36}
-            height={48}
-            isInteractive
-          />
-        </Box>
+        <Ring
+          source={ringSvg(s.ctxPercent, restoring?.from !== undefined ? { from: restoring.from } : {})}
+          alt={`${s.ctxPercent}%`}
+          cells={7}
+        />
         <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-          <Hero value={`${s.ctxPercent}%`} label={`${tok(s.ctxTokens ?? 0)} / ${tok(s.ctxWindow)}`} color={ctxColor} />
-          <Box height={1} width={vialCols} alignItems="center">
-            <Svg source={vialSvg(s.ctxPercent)} alt={`${100 - s.ctxPercent}%`} width={vialPx} height={Math.round(vialPx / 8)} isInteractive />
-          </Box>
+          <Text size="title" weight="semibold" tabular>
+            {`${s.ctxPercent}%`}
+          </Text>
+          <Text dimColor size="footnote" tabular wrap="truncate-end">
+            {`${tok(s.ctxTokens ?? 0)} / ${tok(s.ctxWindow)}`}
+          </Text>
         </Box>
       </Box>
     ) : (
@@ -813,7 +829,9 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const isFreezing = playing(a, now, 'freeze').length > 0
   const cacheWords =
     cache === 'warm' ? `${d.ctx.warm}${s.cacheTtl ? ` (${s.cacheTtl})` : ''}` : cache === 'fading' ? d.fx.fading : d.ctx.cold
-  const cacheColor = cache === 'warm' ? 'warning' : cache === 'fading' ? 'error' : 'inactive'
+  const cacheColor = isTerminal
+    ? cache === 'warm' ? 'warning' : cache === 'fading' ? 'error' : 'inactive'
+    : cache === 'warm' ? APPLE.orange : cache === 'fading' ? APPLE.red : APPLE.blue
   const cacheRow =
     cache === 'none' ? null : isDrawn && Svg ? (
       <Box flexDirection="row" justifyContent="space-between">
@@ -1168,13 +1186,15 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     spend: (
       <Card
         icon="💰"
+        tint="green"
+        glyph="dollar"
         title={d.spend.title}
         accent="claude"
         fold={foldOf('spend')}
         aside={asideOf('spend', d.spend.title)}
         summary={
           <Text tabular wrap="truncate-end">
-            <Text weight="bold" color="success">
+            <Text weight="bold" color={isTerminal ? 'success' : undefined}>
               {money(s.costUsd)}
             </Text>
             <Text dimColor>{` · ${d.spend.today.toLowerCase()} ${money(s.today.usd)}`}</Text>
@@ -1195,6 +1215,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     ctx: (
       <Card
         icon="🧠"
+        tint="indigo"
+        glyph="gauge"
         title={d.ctx.title}
         accent={ctxColor}
         fold={foldOf('ctx')}
@@ -1203,7 +1225,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           s.ctxPercent === undefined ? (
             <Text dimColor>—</Text>
           ) : (
-            <Text tabular weight="bold" color={ctxColor}>
+            <Text tabular weight="bold" color={isTerminal ? ctxColor : levelTone(s.ctxPercent)}>
               {`${s.ctxPercent}%${cache === 'none' ? '' : ` · ${cache === 'warm' ? '🔥' : cache === 'fading' ? '🪵' : '🧊'}`}`}
             </Text>
           )
@@ -1222,6 +1244,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     tips: (
       <Card
         icon="💡"
+        tint="yellow"
+        glyph="bulb"
         title={d.tips.title}
         accent="suggestion"
         fold={foldOf('tips')}
@@ -1239,6 +1263,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       s.rateLimits.length === 0 ? null : (
         <Card
           icon="⏳"
+          tint="orange"
+          glyph="hourglass"
           title={d.limits.title}
           accent={levelColor(Math.max(...s.rateLimits.map(r => r.percentUsed)))}
           fold={foldOf('limits')}
@@ -1246,13 +1272,13 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           summary={
             <Text tabular wrap="truncate-end">
               {s.rateLimits.map((r, i) => (
-                <Text color={levelColor(r.percentUsed)}>{`${i > 0 ? ' · ' : ''}${limitName(d, r.kind)} ${shareOf(r)}`}</Text>
+                <Text color={isTerminal ? levelColor(r.percentUsed) : levelTone(r.percentUsed)}>{`${i > 0 ? ' · ' : ''}${limitName(d, r.kind)} ${shareOf(r)}`}</Text>
               ))}
             </Text>
           }
         >
           {s.rateLimits.map(r => {
-            const line = <Row k={limitName(d, r.kind)} v={shareOf(r)} color={levelColor(r.percentUsed)} />
+            const tone = isTerminal ? levelColor(r.percentUsed) : levelTone(r.percentUsed)
             // Fable's bar is what is left of its week, in the colour of what is used.
             const filled = r.kind === FABLE_KIND ? leftOf(r) : r.percentUsed
             const when = resetWhen(r.resetsAt)
@@ -1262,25 +1288,15 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
                 {`${d.limits.resets} ${when}`}
               </Text>
             ) : null
-            if (!isDrawn || !Svg)
-              return (
-                <Box flexDirection="column">
-                  {line}
-                  <Meter percent={filled} width={barW} color={levelColor(r.percentUsed)} />
-                  {resets}
-                </Box>
-              )
-            // An hourglass beside each window: the sand below is what is used.
             return (
-              <Box flexDirection="row" gap={1} alignItems="center">
-                <Box flexShrink={0} width={4} height={2} justifyContent="center" alignItems="center">
-                  <Svg source={hourglassSvg(r.percentUsed)} alt={`${r.percentUsed}%`} width={28} height={28} isInteractive />
-                </Box>
-                <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-                  {line}
-                  <Meter percent={filled} width={Math.max(6, barW - 5)} color={levelColor(r.percentUsed)} />
-                  {resets}
-                </Box>
+              <Box flexDirection="column">
+                {isTerminal ? (
+                  <Row k={limitName(d, r.kind)} v={shareOf(r)} color={tone} />
+                ) : (
+                  <Row k={limitName(d, r.kind)} v={shareOf(r)} />
+                )}
+                <Meter percent={filled} width={barW} color={tone} />
+                {resets}
               </Box>
             )
           })}
@@ -1289,6 +1305,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     activity: (
       <Card
         icon="⚡"
+        tint="blue"
+        glyph="bolt"
         title={d.activity.title}
         accent="autoAccept"
         fold={foldOf('activity')}
@@ -1312,6 +1330,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     skills: (
       <Card
         icon="📜"
+        tint="purple"
+        glyph="sparkles"
         title={d.skills.title}
         accent="merged"
         fold={foldOf('skills')}
@@ -1335,6 +1355,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
     allTime: (
       <Card
         icon="🏛"
+        tint="gray"
+        glyph="chart"
         title={d.allTime.title}
         accent="permission"
         fold={foldOf('allTime')}
@@ -1362,15 +1384,21 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
 
       {switchesRow}
 
-      <Text dimColor size="caption">
-        {d.estimate}
-        {s.hasUnknownPrice ? d.unknownPrice : ''}
-      </Text>
+      <Box flexDirection="row" justifyContent={isTerminal ? 'flex-start' : 'center'}>
+        <Text dimColor size="caption">
+          {d.estimate}
+          {s.hasUnknownPrice ? d.unknownPrice : ''}
+        </Text>
+      </Box>
     </Box>
   )
   const crewRows = crew.rows + 2 // and the frame
+  // The guild's frame: Claude's double line on the terminal, a card like the others elsewhere.
+  const crewFrame = isTerminal
+    ? ({ borderStyle: 'double', borderColor: 'claude' } as const)
+    : ({ borderStyle: 'round', borderColor: SURFACE.edge } as const)
   const crewBox = (
-    <Box flexShrink={0} borderStyle="double" borderColor="claude" paddingX={1} flexDirection="column">
+    <Box flexShrink={0} {...crewFrame} backgroundColor={isTerminal ? undefined : SURFACE.card} paddingX={1} flexDirection="column">
       {crew.tree}
     </Box>
   )
@@ -1392,8 +1420,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           // the window's own ground ("background" is a teal accent, which the desktop doesn't paint);
           // inverseText is the nearest: black in a dark theme, white in a light one.
           backgroundColor="inverseText"
-          borderStyle="double"
-          borderColor="claude"
+          {...crewFrame}
           paddingX={1}
           flexDirection="column"
         >

@@ -217,6 +217,41 @@ export type Finder = {
   needsReload: boolean
 }
 
+/** A third-party pack of skills the Skills card offers, picked by hand. */
+export type CuratedId =
+  | 'superpowers'
+  | 'mattpocock'
+  | 'ponytail'
+  | 'aiFactory'
+  | 'uiUxProMax'
+  | 'gsd'
+  | 'specKit'
+  | 'trailOfBits'
+  | 'vercel'
+  | 'wshobson'
+  | 'bmad'
+  | 'claudeSkills'
+  | 'voltagent'
+
+/** How often a pack is worth reaching for. */
+export type CuratedFreq = 'daily' | 'task' | 'project' | 'rare'
+
+/** The Skills card's third-party packs: what is being installed, and what came of it this session. */
+export type Curated = {
+  /** The pack being installed now. */
+  installing?: CuratedId
+  /** The packs installed or added from the card in this session. */
+  installed: CuratedId[]
+  /** The packs whose install command is shown under them: not plugins, a person runs it. */
+  shown: CuratedId[]
+  /** A plugin was installed: `/reload-plugins` brings its skills into this session. */
+  needsReload: boolean
+  /** The plugins (`<name>@<marketplace>`) this project has, as last looked up. */
+  plugins: string[]
+  /** The marketplaces Claude Code knows, as last looked up. */
+  marketplaces: string[]
+}
+
 /**
  * A tip of the Tips card. The situational ones show while their situation lasts; the `learn*`
  * ones take turns when nothing in the session calls for a tip.
@@ -264,6 +299,6 @@ export type TipsState = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; order: Shaped<CardOrder>; catalog: Shaped<Catalog>; tips: Shaped<TipsState>; finder: Shaped<Finder>; plan: Shaped<PlanLimits> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; order: Shaped<CardOrder>; catalog: Shaped<Catalog>; tips: Shaped<TipsState>; finder: Shaped<Finder>; curated: Shaped<Curated>; plan: Shaped<PlanLimits> }
   }
 }

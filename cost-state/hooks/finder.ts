@@ -35,7 +35,7 @@ const fill = (text: string, vars: Record<string, string>) => text.replace(/\{(\w
 const trimPath = (p: string) => p.replace(/\/+$/, '')
 
 /** One line of what went wrong, short enough for the pane. */
-const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 160)
+export const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 160)
 
 // ---------- what the project is made of ----------
 
@@ -149,11 +149,11 @@ export async function projectFacts($: EngineInterface): Promise<string> {
 /** One plugin a marketplace offers. */
 export type Offer = { id: string; name: string; marketplace: string; description: string; category?: string }
 
-type Json = Record<string, unknown>
+export type Json = Record<string, unknown>
 
-const objectOf = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {})
+export const objectOf = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {})
 
-async function readJson($: EngineInterface, path: string): Promise<Json | undefined> {
+export async function readJson($: EngineInterface, path: string): Promise<Json | undefined> {
   const text = await $.fs.read(path).catch(() => undefined)
   if (typeof text !== 'string') return undefined
   try {
@@ -165,7 +165,7 @@ async function readJson($: EngineInterface, path: string): Promise<Json | undefi
 }
 
 /** Claude Code's own folder: `CLAUDE_CONFIG_DIR`, else `~/.claude`. */
-async function configDir($: EngineInterface): Promise<string | undefined> {
+export async function configDir($: EngineInterface): Promise<string | undefined> {
   const dir = await $.env.get('CLAUDE_CONFIG_DIR').catch(() => undefined)
   if (dir) return dir.replace(/\/+$/, '')
   const home = await $.env.get('HOME').catch(() => undefined)
@@ -179,11 +179,11 @@ const DESCRIPTION = 200
  * The plugins the known marketplaces offer, less those this project already has: installed
  * for the person (`user`) or for this project, or enabled in its settings. Never throws.
  */
-export async function marketplaceOffers($: EngineInterface): Promise<Offer[]> {
-  const config = await configDir($)
-  if (!config) return []
-  const known = objectOf(await readJson($, `${config}/plugins/known_marketplaces.json`))
-
+/**
+ * The plugins (`<name>@<marketplace>`) this project already has: installed for the person
+ * (`user`) or for this project, or enabled in its settings. Never throws.
+ */
+export async function pluginsHere($: EngineInterface, config: string): Promise<Set<string>> {
   const here = new Set<string>()
   for (const p of [await $.session.cwd().catch(() => ''), await $.session.root().catch(() => '')]) if (p) here.add(trimPath(p))
   const has = new Set<string>()
@@ -198,6 +198,22 @@ export async function marketplaceOffers($: EngineInterface): Promise<Offer[]> {
   }
   const settings = objectOf(await $.settings.read().catch(() => ({})))
   for (const [id, isOn] of Object.entries(objectOf(settings.enabledPlugins))) if (isOn === true) has.add(id)
+  return has
+}
+
+/** The marketplaces Claude Code knows: its own list, and those the settings declare. Never throws. */
+export async function knownMarketplaces($: EngineInterface, config: string): Promise<Set<string>> {
+  const known = new Set(Object.keys(objectOf(await readJson($, `${config}/plugins/known_marketplaces.json`))))
+  const settings = objectOf(await $.settings.read().catch(() => ({})))
+  for (const name of Object.keys(objectOf(settings.extraKnownMarketplaces))) known.add(name)
+  return known
+}
+
+export async function marketplaceOffers($: EngineInterface): Promise<Offer[]> {
+  const config = await configDir($)
+  if (!config) return []
+  const known = objectOf(await readJson($, `${config}/plugins/known_marketplaces.json`))
+  const has = await pluginsHere($, config)
 
   const offers: Offer[] = []
   for (const [marketplace, entry] of Object.entries(known)) {

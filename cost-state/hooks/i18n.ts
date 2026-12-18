@@ -1,4 +1,4 @@
-import type { HeroStatus, Lang, TipId } from '../types'
+import type { CuratedFreq, CuratedId, HeroStatus, Lang, TipId } from '../types'
 
 /**
  * Every word the pane, the band and `/spend` show, in each language the pane speaks. English
@@ -100,6 +100,20 @@ export type Dict = {
       reloadFailed: string
       /** The language the model writes its reasons in, named in English for it. */
       modelLanguage: string
+    }
+    /** The third-party packs. `{s}` a pack, `{c}` a command, `{e}` an error's words, `{d}` a date. */
+    curated: {
+      group: string
+      legend: string
+      add: string
+      adding: string
+      github: string
+      freq: Record<CuratedFreq, string>
+      packs: Record<CuratedId, string>
+      added: string
+      addFailed: string
+      runInTerminal: string
+      more: string
     }
   }
   allTime: { title: string; spent: string; sessions: string; turns: string; tools: string; outputTokens: string }
@@ -300,6 +314,33 @@ const en: Dict = {
       installFailed: 'Could not install {s}: {e}',
       reloadFailed: 'Could not run /reload-plugins: {e}',
       modelLanguage: 'English',
+    },
+    curated: {
+      group: 'Third-party packs',
+      legend: '★ rating · GitHub stars on {d} · your runs n / N',
+      add: 'Install for this project',
+      adding: 'installing…',
+      github: 'GitHub',
+      freq: { daily: 'every day', task: 'per task', project: 'per project', rare: 'now and then' },
+      packs: {
+        superpowers: 'A factory for big existing projects: brainstorm, plan, TDD, review',
+        mattpocock: 'Skills of a strong engineer; grill-me interviews you on a task before the code',
+        ponytail: 'The lazy senior dev: less code, YAGNI, no filler',
+        aiFactory: 'A factory for new projects: context, specs and workflows set up for you',
+        uiUxProMax: 'Design sense for UI: styles, palettes, layouts',
+        gsd: 'Light spec-driven development and context engineering',
+        specKit: "GitHub's spec-driven development: spec, plan, tasks",
+        trailOfBits: 'Security research and audit skills, a marketplace of 48 plugins',
+        vercel: "Vercel's skills for React, Next.js and the web",
+        wshobson: 'Agents and workflows for many stacks, 94 plugins',
+        bmad: 'A heavy agile process with roles, from idea to code',
+        claudeSkills: '400+ skills across engineering, product and business',
+        voltagent: '100+ subagents in 10 plugins',
+      },
+      added: '{s} is added: 🔍 now picks from its plugins',
+      addFailed: 'Could not add the marketplace {s}: {e}',
+      runInTerminal: 'Not a plugin: run {c} in a terminal',
+      more: 'More:',
     },
   },
   allTime: {
@@ -615,6 +656,33 @@ const ru: Dict = {
       reloadFailed: 'Не удалось выполнить /reload-plugins: {e}',
       modelLanguage: 'Russian',
     },
+    curated: {
+      group: 'Сторонние наборы',
+      legend: '★ оценка · звёзды GitHub на {d} · ваши запуски n / N',
+      add: 'Установить в этот проект',
+      adding: 'ставлю…',
+      github: 'GitHub',
+      freq: { daily: 'каждый день', task: 'на задачу', project: 'на проект', rare: 'изредка' },
+      packs: {
+        superpowers: 'Фабрика для больших существующих проектов: брейншторм, план, TDD, ревью',
+        mattpocock: 'Скиллы сильного инженера; grill-me проводит интервью по задаче до кода',
+        ponytail: 'Ленивый сеньор: меньше кода, YAGNI, без лишней воды',
+        aiFactory: 'Фабрика для новых проектов: контекст, спеки и воркфлоу из коробки',
+        uiUxProMax: 'Дизайн-чутьё для UI: стили, палитры, раскладки',
+        gsd: 'Лёгкая разработка по спекам и инженерия контекста',
+        specKit: 'Spec-driven разработка от GitHub: спека, план, задачи',
+        trailOfBits: 'Аудит безопасности, маркетплейс из 48 плагинов',
+        vercel: 'Скиллы Vercel для React, Next.js и веба',
+        wshobson: 'Агенты и воркфлоу под разные стеки, 94 плагина',
+        bmad: 'Тяжёлый agile-процесс с ролями, от идеи до кода',
+        claudeSkills: '400+ скиллов: инженерия, продукт, бизнес',
+        voltagent: '100+ сабагентов в 10 плагинах',
+      },
+      added: '{s} добавлен: 🔍 теперь подбирает и из его плагинов',
+      addFailed: 'Не удалось добавить маркетплейс {s}: {e}',
+      runInTerminal: 'Это не плагин: выполните в терминале {c}',
+      more: 'Ещё:',
+    },
   },
   allTime: {
     title: 'За всё время',
@@ -929,6 +997,33 @@ const uz: Dict = {
       installFailed: '{s} ni oʻrnatib boʻlmadi: {e}',
       reloadFailed: '/reload-plugins ni bajarib boʻlmadi: {e}',
       modelLanguage: 'Uzbek (Latin script)',
+    },
+    curated: {
+      group: 'Tashqi toʻplamlar',
+      legend: '★ baho · GitHub yulduzlari {d} holatiga · sizning ishga tushirishlaringiz n / N',
+      add: 'Shu loyihaga oʻrnatish',
+      adding: 'oʻrnatilmoqda…',
+      github: 'GitHub',
+      freq: { daily: 'har kuni', task: 'har vazifada', project: 'har loyihada', rare: 'baʼzan' },
+      packs: {
+        superpowers: 'Katta mavjud loyihalar uchun fabrika: gʻoya, reja, TDD, koʻrib chiqish',
+        mattpocock: 'Kuchli muhandis skillari; grill-me koddan oldin vazifa boʻyicha savol beradi',
+        ponytail: 'Dangasa senior: kamroq kod, YAGNI, ortiqcha gapsiz',
+        aiFactory: 'Yangi loyihalar uchun fabrika: kontekst, spetsifikatsiya va jarayonlar tayyor',
+        uiUxProMax: 'UI uchun dizayn didi: uslublar, palitralar, joylashuvlar',
+        gsd: 'Yengil spetsifikatsiyaga asoslangan ishlab chiqish va kontekst muhandisligi',
+        specKit: 'GitHubʼdan spetsifikatsiyaga asoslangan ishlab chiqish: spek, reja, vazifalar',
+        trailOfBits: 'Xavfsizlik auditi, 48 plaginli marketpleys',
+        vercel: 'React, Next.js va veb uchun Vercel skillari',
+        wshobson: 'Turli steklar uchun agentlar va jarayonlar, 94 plagin',
+        bmad: 'Rollar bilan ogʻir agile jarayon, gʻoyadan kodgacha',
+        claudeSkills: '400+ skill: muhandislik, mahsulot, biznes',
+        voltagent: '10 plaginda 100+ subagent',
+      },
+      added: '{s} qoʻshildi: 🔍 endi uning plaginlaridan ham tanlaydi',
+      addFailed: '{s} marketpleysini qoʻshib boʻlmadi: {e}',
+      runInTerminal: 'Bu plagin emas: terminalda {c} ni bajaring',
+      more: 'Yana:',
     },
   },
   allTime: {

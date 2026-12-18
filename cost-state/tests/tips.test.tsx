@@ -219,7 +219,10 @@ test('folded, the card keeps the first tip on its line; in Russian it speaks Rus
   const ui = await $.ui.mount(PANE)
   expect((await ui.find({ type: 'Button', key: 'fold-tips' }))?.props.label).toBe(`${DICTS.ru.fold.expand} ${DICTS.ru.tips.title}`)
   expect((await ui.find({ type: 'Text', text: /^Контекст 62%/ }))?.text).toBeDefined()
-  expect(await ui.find({ type: 'Link' })).toBeUndefined()
+  // The tip's own links go with its body; the Skills card's links to GitHub stay.
+  const links = (await ui.findAll({ type: 'Link' })).map(l => String(l.props.label))
+  expect(links).not.toContain(DICTS.ru.tips.doc)
+  expect(links).not.toContain(DICTS.ru.tips.lesson)
   await ui.unmount()
 })
 

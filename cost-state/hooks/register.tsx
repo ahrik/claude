@@ -2,11 +2,12 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
 import type { CardId, FinderPick, Lang, SkillEntry, SkillScope, SkillUse, Stats, TipId, Totals } from '../types'
-import { addFx, checkAlerts, checkTurnCost, hhmm, loadPrefs, noteSurface, playing, readAlerts, readPrefs, setPref } from './alerts'
+import { addFx, checkAlerts, checkTurnCost, loadPrefs, noteSurface, playing, readAlerts, readPrefs, resetWhen, setPref } from './alerts'
 import type { Before } from './alerts'
 import { compactNow, compactWithFocus, noteTurnDone, noteTurnStart, pressClear, readActions, stopTurn } from './actions'
 import { crewAnswered, crewPrompt, crewRow, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
 import { loadFolded, readFolded, toggleFold } from './fold'
+import { askFable, FABLE_KIND, leftOf, readFable, withFable } from './plan'
 import { isDefaultOrder, loadOrder, moveCard, readOrder, resetOrder, toggleOrdering } from './order'
 import { cacheSvg, coinsSvg, CTX_AT, flaskSvg, hourglassSvg, levelOf, levelRank, LIMIT_AT, runeSvg, vialSvg } from './fx'
 import type { Level } from './fx'
@@ -74,7 +75,7 @@ const dayOf = (ms: number) => {
 }
 
 const limitName = (d: Dict, kind: string) =>
-  kind === 'five_hour' || kind === 'seven_day' || kind === 'spend_limit' ? d.limit[kind] : kind
+  kind === 'five_hour' || kind === 'seven_day' || kind === 'seven_day_fable' || kind === 'spend_limit' ? d.limit[kind] : kind
 
 // ---------- cross-session totals, kept in $.store ----------
 
@@ -120,6 +121,7 @@ async function loadTotals($: EngineInterface) {
 /** Takes the engine's figures; adds any new cost to the cross-session totals. */
 async function measure($: EngineInterface, u: SessionUsage | SessionMeasureInput) {
   const now = await $.clock.now()
+  const fable = await readFable($).catch(() => undefined)
   let gained = 0
   let before: Before = {}
   await update($, stats, s => {
@@ -141,17 +143,34 @@ async function measure($: EngineInterface, u: SessionUsage | SessionMeasureInput
       cacheWarm: u.promptCache?.isWarm,
       cacheTtl: u.promptCache?.ttl,
       cacheExpiresAt: u.promptCache?.expiresAt,
-      rateLimits: (u.rateLimits ?? []).map((r) => ({
-        kind: r.kind,
-        percentUsed: r.percentUsed,
-        resetsAt: r.resetsAt,
-      })),
+      // The engine's windows, then the week's Fable limit the usage endpoint told.
+      rateLimits: withFable(
+        (u.rateLimits ?? []).map((r) => ({
+          kind: r.kind,
+          percentUsed: r.percentUsed,
+          resetsAt: r.resetsAt,
+        })),
+        fable,
+      ),
     }
   })
   if (gained > 0) await bump($, { usd: gained })
   await showStatus($)
   await checkAlerts($, await read($, stats), before, await dictNow($)).catch(() => undefined)
   await armCache($).catch(() => undefined)
+}
+
+/**
+ * Asks the account for the week's Fable limit (at most once in five minutes) and, when it moved,
+ * puts it among the limits and lets the alarms look at it. Never holds anything up, never fails.
+ */
+function refreshFable($: EngineInterface) {
+  void (async () => {
+    if (!(await askFable($))) return
+    const fable = await readFable($)
+    await update($, stats, s => ({ ...s, rateLimits: withFable(s.rateLimits.filter(l => l.kind !== FABLE_KIND), fable) }))
+    await checkAlerts($, await read($, stats), {}, await dictNow($))
+  })().catch(() => undefined)
 }
 
 // ---------- the prompt cache's last minute and its going cold ----------
@@ -347,6 +366,8 @@ export const register: Register = on => {
     void loadCatalog($).catch(() => undefined)
     // A newer published version shows a button in the pane; the look never holds up the start.
     startUpdateChecks($)
+    // The week's Fable limit comes from the account, not the engine; the look never holds up the start.
+    refreshFable($)
 
     ticker?.cancel()
     ticker = $.clock.every(15_000, () => {
@@ -527,6 +548,7 @@ export const register: Register = on => {
       await measure($, fresh)
       await update($, stats, s => ({ ...s, lastTurnUsd: Math.max(0, s.costUsd - s.turnStartUsd) }))
       await checkTurnCost($, await read($, stats)).catch(() => undefined)
+      refreshFable($)
       const model = await $.session.model().catch(() => undefined)
       await noteTipTurnDone($, (await read($, stats)).ctxPercent, model).catch(() => undefined)
     }
@@ -745,7 +767,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
               ? a.ctx === 'critical'
                 ? d.fx.hintCtxCritical
                 : d.fx.hintCtxWarn
-              : fill(d.fx.hintLimit, { at: hhmm(limitAlarm?.r.resetsAt) || '—' })}
+              : fill(d.fx.hintLimit, { at: resetWhen(limitAlarm?.r.resetsAt) || '—' })}
           </Text>
         </Box>
         {ctxAlarm ? (
@@ -1065,6 +1087,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const sit: Situation = { stats: s, now, tips: tipState, skillsKnown: cat.skills.length, skillsUsed: skills.length }
   const shown = pickTip(sit)
   const isLearning = shown !== undefined && LEARN.some(t => t.id === shown.tip.id)
+  /** A window's share as the card words it: what is used, but for Fable's week what is left of it. */
+  const shareOf = (l: Stats['rateLimits'][number]) => (l.kind === FABLE_KIND ? `${d.limits.left} ${leftOf(l)}%` : `${l.percentUsed}%`)
   const worstPct = [...s.rateLimits].sort((x, y) => y.percentUsed - x.percentUsed)[0]
   const tipN: Partial<Record<TipId, number>> = {
     heavyStart: tipState.baseCtx ?? 0,
@@ -1222,24 +1246,28 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           summary={
             <Text tabular wrap="truncate-end">
               {s.rateLimits.map((r, i) => (
-                <Text color={levelColor(r.percentUsed)}>{`${i > 0 ? ' · ' : ''}${limitName(d, r.kind)} ${r.percentUsed}%`}</Text>
+                <Text color={levelColor(r.percentUsed)}>{`${i > 0 ? ' · ' : ''}${limitName(d, r.kind)} ${shareOf(r)}`}</Text>
               ))}
             </Text>
           }
         >
           {s.rateLimits.map(r => {
-            const line = (
-              <Row
-                k={limitName(d, r.kind)}
-                v={`${r.percentUsed}%${r.resetsAt ? ` · ${d.limits.resets} ${hhmm(r.resetsAt)}` : ''}`}
-                color={levelColor(r.percentUsed)}
-              />
-            )
+            const line = <Row k={limitName(d, r.kind)} v={shareOf(r)} color={levelColor(r.percentUsed)} />
+            // Fable's bar is what is left of its week, in the colour of what is used.
+            const filled = r.kind === FABLE_KIND ? leftOf(r) : r.percentUsed
+            const when = resetWhen(r.resetsAt)
+            // The day and the hour the window resets, on a line of its own: it is too long for the row.
+            const resets = when ? (
+              <Text dimColor size="footnote" wrap="truncate-end">
+                {`${d.limits.resets} ${when}`}
+              </Text>
+            ) : null
             if (!isDrawn || !Svg)
               return (
                 <Box flexDirection="column">
                   {line}
-                  <Meter percent={r.percentUsed} width={barW} />
+                  <Meter percent={filled} width={barW} color={levelColor(r.percentUsed)} />
+                  {resets}
                 </Box>
               )
             // An hourglass beside each window: the sand below is what is used.
@@ -1250,7 +1278,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
                 </Box>
                 <Box flexDirection="column" flexGrow={1} flexShrink={1}>
                   {line}
-                  <Meter percent={r.percentUsed} width={Math.max(6, barW - 5)} />
+                  <Meter percent={filled} width={Math.max(6, barW - 5)} color={levelColor(r.percentUsed)} />
+                  {resets}
                 </Box>
               </Box>
             )

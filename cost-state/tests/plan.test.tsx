@@ -22,7 +22,30 @@ const PANE = {
 } as const
 
 const RESETS = '2026-12-21T09:00:00+00:00'
-const window = (utilization: number) => ({ utilization, resets_at: RESETS })
+const window = (utilization: number) => ({ utilization, utilization_precise: utilization, resets_at: RESETS })
+
+/** A row of the answer's `limits`, as the endpoint words it. */
+const row = (kind: string, percent: number, model?: string) => ({
+  kind,
+  group: kind === 'session' ? 'session' : 'weekly',
+  percent: Math.round(percent),
+  severity: 'normal',
+  resets_at: RESETS,
+  scope: model ? { model: { id: null, display_name: model }, surface: null } : null,
+  is_active: model !== undefined,
+  percent_precise: percent,
+  ...(model ? { scope_key: model.toLowerCase() } : {}),
+})
+
+/** The endpoint's answer on a plan with a week of Fable `percent` used; without `percent`, a plan with none. */
+const answerOf = (percent?: number) => ({
+  five_hour: window(12),
+  seven_day: window(30),
+  seven_day_opus: null,
+  extra_usage: { is_enabled: false, utilization: null },
+  limits: [row('session', 12), row('weekly_all', 30), ...(percent === undefined ? [] : [row('weekly_scoped', percent, 'Fable')])],
+  weekly_scoped_shares: [{ limit_index: 2, used_percent_of_weekly: 23, allowance_percent_of_weekly: 50 }],
+})
 
 /** What the account answers; a test changes it. `undefined` is no network. */
 type Account = { answer?: unknown; status?: number; kind?: 'bearer' | 'api-key' | null; asked: { url: string; auth?: string }[] }
@@ -84,24 +107,18 @@ const settle = async () => {
   for (let i = 0; i < 5000; i++) await Promise.resolve()
 }
 
-test("Fable's window is found by its key, by its own words, or by the list of models counted apart", () => {
-  expect(fableLimitOf(JSON.stringify({ five_hour: window(5), seven_day: window(30), seven_day_fable: window(41.26) }))).toEqual({
-    kind: FABLE_KIND,
-    percentUsed: 41.3,
-    resetsAt: RESETS,
-  })
-  // A row of a per-model list.
-  expect(fableLimitOf(JSON.stringify({ seven_day: window(30), models: [{ model: 'claude-opus-5-5', ...window(9) }, { model: 'claude-fable-5-2', ...window(64) }] }))?.percentUsed).toBe(64)
-  // A window under a key that names Fable.
-  expect(fableLimitOf(JSON.stringify({ per_model: { fable: { seven_day: { utilization: 7 } } } }))).toEqual({ kind: FABLE_KIND, percentUsed: 7 })
-  // The week's window of the models counted apart, Fable listed among them.
-  expect(fableLimitOf(JSON.stringify({ seven_day_overage_included: window(22), overage_included_models: ['claude-fable-5-2'] }))?.percentUsed).toBe(22)
-  expect(fableLimitOf(JSON.stringify({ seven_day_overage_included: window(22), overage_included_models: ['claude-opus-5-5'] }))).toBeUndefined()
+test("Fable's week is the row of the answer's limits scoped to it", () => {
+  expect(fableLimitOf(JSON.stringify(answerOf(44.26)))).toEqual({ kind: FABLE_KIND, percentUsed: 44.3, resetsAt: RESETS })
+  // Named by the model alone, the whole percent where there is no precise one.
+  const bare = { kind: 'weekly_scoped', percent: 45, scope: { model: { id: 'claude-fable-5-2', display_name: null } } }
+  expect(fableLimitOf(JSON.stringify({ limits: [bare] }))).toEqual({ kind: FABLE_KIND, percentUsed: 45 })
 
-  // No Fable window: nothing, whatever else is there.
-  expect(fableLimitOf(JSON.stringify({ five_hour: window(5), seven_day: window(30), seven_day_opus: window(50), seven_day_sonnet: null }))).toBeUndefined()
-  expect(fableLimitOf(JSON.stringify({ seven_day_fable: null }))).toBeUndefined()
-  expect(fableLimitOf(JSON.stringify({ seven_day_fable: { utilization: '41' } }))).toBeUndefined()
+  // No Fable row: nothing, whatever else is there.
+  expect(fableLimitOf(JSON.stringify(answerOf()))).toBeUndefined()
+  expect(fableLimitOf(JSON.stringify({ limits: [row('weekly_scoped', 50, 'Opus')] }))).toBeUndefined()
+  expect(fableLimitOf(JSON.stringify({ limits: [{ ...row('weekly_scoped', 50, 'Fable'), percent: '45', percent_precise: null }] }))).toBeUndefined()
+  expect(fableLimitOf(JSON.stringify({ five_hour: window(5), seven_day: window(30) }))).toBeUndefined()
+  expect(fableLimitOf(JSON.stringify({ limits: null }))).toBeUndefined()
   expect(fableLimitOf('<html>502</html>')).toBeUndefined()
   expect(fableLimitOf('[]')).toBeUndefined()
 })
@@ -115,7 +132,7 @@ test("the engine's own reading of the window wins; without one Fable's goes last
 })
 
 test('the Limits card shows the week of Fable under the 5-hour and 7-day windows, asked with the session sign-in', async ($, on) => {
-  const acc: Account = { answer: { five_hour: window(12), seven_day: window(30), seven_day_fable: window(41) }, asked: [] }
+  const acc: Account = { answer: answerOf(41), asked: [] }
   const w = world(on, acc)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await settle()
@@ -132,12 +149,12 @@ test('the Limits card shows the week of Fable under the 5-hour and 7-day windows
 })
 
 test('the week of Fable is asked again as a turn ends, five minutes apart at the least; a failed read keeps the last', async ($, on) => {
-  const acc: Account = { answer: { seven_day_fable: window(41) }, asked: [] }
+  const acc: Account = { answer: answerOf(41), asked: [] }
   const w = world(on, acc)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await settle()
 
-  acc.answer = { seven_day_fable: window(55) }
+  acc.answer = answerOf(55)
   await $.turn.complete(turnDone)
   await settle()
   expect(acc.asked).toHaveLength(1)
@@ -162,7 +179,7 @@ test('the week of Fable is asked again as a turn ends, five minutes apart at the
 })
 
 test('the week of Fable nearly spent raises the alarm like any other window, in the language of the pane', async ($, on) => {
-  const acc: Account = { answer: { seven_day_fable: window(93) }, asked: [] }
+  const acc: Account = { answer: answerOf(93), asked: [] }
   const w = world(on, acc, { lang: 'ru' })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await settle()
@@ -173,14 +190,14 @@ test('the week of Fable nearly spent raises the alarm like any other window, in 
 })
 
 test('without a claude.ai sign-in, or with an answer that has no Fable window, the card stays as it was', async ($, on) => {
-  const acc: Account = { answer: { seven_day_fable: window(41) }, kind: 'api-key', asked: [] }
+  const acc: Account = { answer: answerOf(41), kind: 'api-key', asked: [] }
   const w = world(on, acc)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await settle()
   expect(acc.asked).toHaveLength(0)
 
   acc.kind = 'bearer'
-  acc.answer = { five_hour: window(12), seven_day: window(30), seven_day_opus: window(50) }
+  acc.answer = answerOf()
   await w.clock.advance(ASK_EVERY_MS)
   await $.turn.complete(turnDone)
   await settle()

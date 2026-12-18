@@ -22,39 +22,26 @@ export const ASK_EVERY_MS = 5 * 60_000
 const plan = atom({ plugin: 'cost-stats', key: 'plan' } as const, { askedAt: 0 } as PlanLimits, { shape: 'plan-1' })
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
-type Window = { utilization: number; resets_at?: Json }
 
 const isObject = (v: Json | undefined): v is { [key: string]: Json } => typeof v === 'object' && v !== null && !Array.isArray(v)
-const isWindow = (v: Json | undefined): v is { [key: string]: Json } & Window =>
-  isObject(v) && typeof v.utilization === 'number' && Number.isFinite(v.utilization)
+const isNumber = (v: Json | undefined): v is number => typeof v === 'number' && Number.isFinite(v)
 
 const FABLE = /fable/i
 
-/** Whether a window says it is Fable's in one of its own words (`model`, `name`, a label). */
-const namesFable = (w: { [key: string]: Json }) => Object.values(w).some(v => typeof v === 'string' && FABLE.test(v))
-
-/** The first window under a key that names Fable, or that names it itself; four levels deep at most. */
-function findFable(v: Json, key: string, depth: number): Window | undefined {
-  if (isWindow(v) && (FABLE.test(key) || namesFable(v))) return v
-  if (depth >= 4) return undefined
-  const below: [string, Json][] = Array.isArray(v) ? v.map(x => [key, x]) : isObject(v) ? Object.entries(v) : []
-  for (const [k, x] of below) {
-    const found = findFable(x, FABLE.test(key) ? key : k, depth + 1)
-    if (found) return found
-  }
-  return undefined
+/** Whether a row of the answer's `limits` is scoped to Fable: by its `scope_key`, or its model's name or id. */
+function isFableRow(row: { [key: string]: Json }) {
+  const scope = isObject(row.scope) ? row.scope : {}
+  const model = isObject(scope.model) ? scope.model : {}
+  return [row.scope_key, model.display_name, model.id].some(v => typeof v === 'string' && FABLE.test(v))
 }
 
-/** Whether a list of names anywhere in the answer has Fable in it. */
-const listsFable = (v: Json, depth = 0): boolean =>
-  Array.isArray(v)
-    ? v.some(x => (typeof x === 'string' ? FABLE.test(x) : depth < 4 && listsFable(x, depth + 1)))
-    : isObject(v) && depth < 4 && Object.values(v).some(x => listsFable(x, depth + 1))
-
 /**
- * The week's Fable window in the usage endpoint's answer, as one of the pane's limits; undefined
- * when the answer has none. It is the window whose key or own words name Fable; failing that,
- * the week's window of the models counted apart, when the answer lists Fable among them.
+ * The week's Fable limit in the usage endpoint's answer, as one of the pane's limits; undefined
+ * when the answer has none. The answer lists every limit of the plan in `limits`: the session's,
+ * the week's for all models, and a week's scoped to a model, which is the one looked for:
+ *
+ *   { kind: "weekly_scoped", percent: 45, percent_precise: 44.2, resets_at: "…",
+ *     scope: { model: { id: null, display_name: "Fable" } }, scope_key: "fable" }
  */
 export function fableLimitOf(text: string): Limit | undefined {
   let answer: Json
@@ -63,12 +50,12 @@ export function fableLimitOf(text: string): Limit | undefined {
   } catch {
     return undefined
   }
-  if (!isObject(answer)) return undefined
-  const apart = answer.seven_day_overage_included
-  const w = findFable(answer, '', 0) ?? (isWindow(apart) && listsFable(answer) ? apart : undefined)
-  if (!w) return undefined
-  const percentUsed = Math.max(0, Math.round(w.utilization * 10) / 10)
-  return { kind: FABLE_KIND, percentUsed, ...(typeof w.resets_at === 'string' ? { resetsAt: w.resets_at } : {}) }
+  if (!isObject(answer) || !Array.isArray(answer.limits)) return undefined
+  const row = answer.limits.filter(isObject).find(r => isFableRow(r) && (isNumber(r.percent_precise) || isNumber(r.percent)))
+  if (!row) return undefined
+  const percent = isNumber(row.percent_precise) ? row.percent_precise : (row.percent as number)
+  const percentUsed = Math.max(0, Math.round(percent * 10) / 10)
+  return { kind: FABLE_KIND, percentUsed, ...(typeof row.resets_at === 'string' ? { resetsAt: row.resets_at } : {}) }
 }
 
 /** The engine's windows with Fable's after them; the engine's own reading of it, if any, wins. */

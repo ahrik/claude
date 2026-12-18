@@ -255,13 +255,14 @@ hooks, plugins.
 ### Limits
 
 Your rate-limit windows, shown only when Claude Code reports them (when you sign in with a Claude subscription).
-Each window has its share used, the time it resets (in your local time, e.g. `resets 18:00`) and a bar.
+Each window has its share used, a bar, and the day and hour it resets (in your local time, e.g.
+`resets 22.12.2026 10:00`).
 
 | Row | Window |
 |---|---|
 | **5 h** | The 5-hour usage window. |
 | **7 days** | The weekly window. |
-| **Fable · 7 days** | The week's limit for Fable alone, where your plan has one. |
+| **Fable · 7 days** | The week's limit for Fable alone, where your plan has one. This row tells what is **left** (`left 55.7%`), and its bar is what is left too; its colour and alarms still go by what is used. |
 | **budget** | A spend limit, where your account has one. |
 
 Claude Code reports the 5-hour and 7-day windows itself. The Fable week is not among them, so the pane asks your
@@ -621,7 +622,7 @@ Besides the levels, a few moments play once:
 - **The banner** names the worst alarm of the moment with a pulsing rune. Its **Compact** button compacts the
   conversation, as `/compact` does: at once, or, while Claude is answering, as soon as the turn ends.
 - **The bar line** stays up while a level is critical and goes when it falls; every critical alarm shares the one
-  line, as in `⚠ Mana 95% · /compact   ⚠ 5 h limit 93% · resets 18:00`. A notification you have not read yet goes
+  line, as in `⚠ Mana 95% · /compact   ⚠ 5 h limit 93% · resets 18.12.2026 18:00`. A notification you have not read yet goes
   with it.
 - **The reset note** is a notification set for the moment a critical limit window resets, shown when you come back.
 

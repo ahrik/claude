@@ -197,7 +197,7 @@ export function kit($: EngineInterface, e: RenderInput) {
     ) : aside ? (
       <Box flexDirection="row" justifyContent="space-between" gap={1}>
         <Box flexShrink={1}>{head}</Box>
-        <Box flexDirection="row" flexShrink={0} gap={1}>
+        <Box flexDirection="row" flexShrink={0} gap={1} alignItems="center">
           {aside}
         </Box>
       </Box>
@@ -220,7 +220,9 @@ export function kit($: EngineInterface, e: RenderInput) {
       )
     return (
       <Box flexDirection="column">
-        <Box paddingX={1}>{top}</Box>
+        <Box flexDirection="column" paddingX={1}>
+          {top}
+        </Box>
         <Box flexDirection="column" borderStyle="round" borderColor={SURFACE.edge} backgroundColor={SURFACE.card} paddingX={1}>
           {children}
         </Box>

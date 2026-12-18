@@ -1167,15 +1167,16 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   // ‹ 2/9 › at the title's end, while there is another tip to turn to.
   const tipArrows =
     shown !== undefined && shown.n > 1 ? (
-      <>
+      // One row: ‹ on the left of where the card is in the tips, › on its right.
+      <Box flexDirection="row" gap={1} alignItems="center" flexShrink={0}>
         <Button key="tips-prev" label={d.tips.prev} plain onPress={() => void prevTips($).catch(() => undefined)}>
-          <Text color="suggestion">‹</Text>
+          <Text color={isTerminal ? 'suggestion' : APPLE.blue}>‹</Text>
         </Button>
         <Text dimColor tabular>{`${shown.i + 1}/${shown.n}`}</Text>
         <Button key="tips-next" label={d.tips.next} plain onPress={() => void nextTips($).catch(() => undefined)}>
-          <Text color="suggestion">›</Text>
+          <Text color={isTerminal ? 'suggestion' : APPLE.blue}>›</Text>
         </Button>
-      </>
+      </Box>
     ) : undefined
 
   // A costly request: coins spill over the spend's figure.

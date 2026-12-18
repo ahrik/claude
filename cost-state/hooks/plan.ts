@@ -62,6 +62,9 @@ export function fableLimitOf(text: string): Limit | undefined {
 export const withFable = (limits: readonly Limit[], fable?: Limit): Limit[] =>
   fable && !limits.some(r => r.kind === fable.kind) ? [...limits, fable] : [...limits]
 
+/** What is left of a window, in percent with at most one decimal; never below nothing. */
+export const leftOf = (l: Limit) => Math.max(0, Math.round((100 - l.percentUsed) * 10) / 10)
+
 /** The Fable window last read, if any. */
 export async function readFable($: EngineInterface) {
   return (await read($, plan)).fable

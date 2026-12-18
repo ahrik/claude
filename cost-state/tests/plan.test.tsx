@@ -2,7 +2,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 import type { SessionMeasureInput, SessionUsage } from 'claude-code'
 
-import { ASK_EVERY_MS, FABLE_KIND, fableLimitOf, USAGE_URL, withFable } from '../hooks/plan'
+import { resetWhen } from '../hooks/alerts'
+import { ASK_EVERY_MS, FABLE_KIND, fableLimitOf, leftOf, USAGE_URL, withFable } from '../hooks/plan'
 
 type On = Parameters<TestBody>[1]
 
@@ -144,7 +145,22 @@ test('the Limits card shows the week of Fable under the 5-hour and 7-day windows
   const at = (word: string) => texts.findIndex(t => t === word)
   expect(at('Fable · 7 days')).toBeGreaterThan(at('7 days'))
   expect(at('7 days')).toBeGreaterThan(at('5 h'))
-  expect(texts.some(t => /^41% · resets \d\d:\d\d$/.test(t ?? ''))).toBe(true)
+  // Fable's row tells what is left of its week; the others what is used. Each has the day and hour it resets.
+  expect(texts).toContain('left 59%')
+  expect(texts).toContain('30%')
+  expect(texts).not.toContain('41%')
+  expect(texts.filter(t => t === `resets ${resetWhen(RESETS)}`)).toHaveLength(2)
+  expect(texts).toContain(`resets ${resetWhen('2026-12-18T18:00:00')}`)
+  expect(resetWhen('2026-12-18T18:00:00')).toBe('18.12.2026 18:00')
+  expect(resetWhen(undefined)).toBe('')
+  expect(leftOf({ kind: FABLE_KIND, percentUsed: 44.3 })).toBe(55.7)
+  expect(leftOf({ kind: FABLE_KIND, percentUsed: 104 })).toBe(0)
+  // The bars, in the card's order: 12% and 30% used, then the 59% of Fable's week that is left.
+  const filled = (bar: string) => Math.round((100 * bar.split('█').length - 100) / bar.length)
+  const bars = texts.filter((t): t is string => /^[█░]+$/.test(t ?? '')).slice(-3).map(filled)
+  expect(Math.abs((bars[0] ?? 0) - 12)).toBeLessThan(5)
+  expect(Math.abs((bars[1] ?? 0) - 30)).toBeLessThan(5)
+  expect(Math.abs((bars[2] ?? 0) - 59)).toBeLessThan(5)
   await pane.unmount()
 })
 
@@ -164,7 +180,7 @@ test('the week of Fable is asked again as a turn ends, five minutes apart at the
   await settle()
   expect(acc.asked).toHaveLength(2)
   const pane = await $.ui.mount(PANE)
-  expect(await pane.find({ type: 'Text', text: /^55% · resets/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: 'left 45%' })).toBeDefined()
   await pane.unmount()
 
   // No network: the 55% stays.
@@ -174,7 +190,7 @@ test('the week of Fable is asked again as a turn ends, five minutes apart at the
   await settle()
   expect(acc.asked).toHaveLength(3)
   const kept = await $.ui.mount(PANE)
-  expect(await kept.find({ type: 'Text', text: /^55% · resets/ })).toBeDefined()
+  expect(await kept.find({ type: 'Text', text: 'left 45%' })).toBeDefined()
   await kept.unmount()
 })
 

@@ -125,10 +125,13 @@ const fmt = (text: string, vars: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all))
 
 /** A time of day, `18:00`, from an ISO time; '' when there is none. */
-export const hhmm = (iso?: string) => {
+/** When a window resets, in local time and in full: `22.12.2026 10:00`; empty when unknown. */
+export const resetWhen = (iso?: string) => {
   if (!iso) return ''
   const t = new Date(iso)
-  return Number.isNaN(t.getTime()) ? '' : `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`
+  if (Number.isNaN(t.getTime())) return ''
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${two(t.getDate())}.${two(t.getMonth() + 1)}.${t.getFullYear()} ${two(t.getHours())}:${two(t.getMinutes())}`
 }
 
 const limitName = (d: Dict, kind: string) =>
@@ -211,7 +214,7 @@ export async function checkAlerts($: EngineInterface, s: Stats, before: Before, 
     const now = settle(was, pct, LIMIT_AT)
     limits[r.kind] = now
     const w = limitName(d, r.kind)
-    const at = hhmm(r.resetsAt)
+    const at = resetWhen(r.resetsAt)
     const key = `limit-${r.kind}`
     if (levelRank(now) > levelRank(was)) {
       if (now === 'warn') {

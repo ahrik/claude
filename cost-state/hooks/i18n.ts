@@ -51,7 +51,7 @@ export type Dict = {
     cacheRead: string
     cacheWrite: string
   }
-  limits: { title: string; resets: string }
+  limits: { title: string; resets: string; left: string }
   activity: { title: string; session: string; worked: string; messages: string; toolCalls: string }
   /** `{s}` a skill's name, `{w}` the settings it was turned off in, `{e}` an error's words. */
   skills: {
@@ -254,7 +254,7 @@ const en: Dict = {
     cacheRead: 'Cache rd',
     cacheWrite: 'Cache wr',
   },
-  limits: { title: 'Limits', resets: 'resets' },
+  limits: { title: 'Limits', resets: 'resets', left: 'left' },
   activity: { title: 'Activity', session: 'session time', worked: 'Claude worked', messages: 'Messages / turns', toolCalls: 'Tool calls' },
   skills: {
     title: 'Skills',
@@ -562,7 +562,7 @@ const ru: Dict = {
     cacheRead: 'Кэш чт.',
     cacheWrite: 'Кэш зап.',
   },
-  limits: { title: 'Лимиты', resets: 'сброс' },
+  limits: { title: 'Лимиты', resets: 'сброс', left: 'осталось' },
   activity: {
     title: 'Активность',
     session: 'длится сессия',
@@ -877,7 +877,7 @@ const uz: Dict = {
     cacheRead: 'Kesh oʻq.',
     cacheWrite: 'Kesh yoz.',
   },
-  limits: { title: 'Limitlar', resets: 'tiklanish' },
+  limits: { title: 'Limitlar', resets: 'tiklanish', left: 'qoldi' },
   activity: {
     title: 'Faollik',
     session: 'sessiya davomiyligi',

@@ -158,17 +158,18 @@ export function kit($: EngineInterface, e: RenderInput) {
         <Text weight="semibold" dimColor={!isFolded}>
           {title}
         </Text>
+        {/* The fold's chevron right after the title, on its line. */}
+        {fold ? (
+          <Text dimColor size="footnote">
+            {isFolded ? '›' : '⌄'}
+          </Text>
+        ) : null}
       </Box>
     )
     const head = fold ? (
       <Button key={`fold-${fold.id}`} label={`${fold.label} ${title}`} plain onPress={fold.onToggle}>
         {isTerminal ? <Text dimColor>{isFolded ? '▸' : '▾'} </Text> : null}
         {label}
-        {isTerminal ? null : (
-          <Text dimColor size="footnote">
-            {isFolded ? ' ›' : ' ⌄'}
-          </Text>
-        )}
       </Button>
     ) : isTerminal ? (
       <Box flexDirection="row" gap={1}>

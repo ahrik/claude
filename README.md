@@ -73,7 +73,7 @@ When a newer version of cost-stats is published, the pane offers it: an **⟳ Up
 top left of the pane, on the row of the **EN / RU / UZ** switch. The pictures here show 0.8.0 with 0.9.0 published.
 
 <p align="center">
-  <img src="docs/images/update.png" width="400" alt="The top of the pane: an orange Update to 0.9.0 button on the left, EN RU UZ on the right, the Spend card below">
+  <img src="docs/images/update.png" width="400" alt="The top of the pane: a blue Update to 0.9.0 button on the left, the EN RU UZ segmented control on the right, the Spend card below">
 </p>
 
 **When it shows.** The pane compares two versions: the one it runs, from its own `.claude-plugin/plugin.json`, and
@@ -539,7 +539,7 @@ A hero's mana is its context. When **80% or more** of a hero's context window is
 - **a resting helper** is *spent, mana at zero*.
 
 <p align="center">
-  <img src="docs/images/context-mana.png" width="400" alt="Context at 86% in red, Claude asking to /compact, a teammate spent with mana at zero">
+  <img src="docs/images/context-mana.png" width="400" alt="Context at 86%, its ring red, Claude asking to /compact, a teammate spent with mana at zero">
 </p>
 
 Claude's context is the session's (the same figure as the Context card). A helper's is its own context window. Envoys
@@ -587,7 +587,7 @@ run out, the prompt cache gone cold. The pane marks each with a small fantasy an
 reach you outside the pane.
 
 <p align="center">
-  <img src="docs/images/alerts.png" width="600" alt="A red banner, Mana nearly gone: 95%, with a Compact button; the mana flask from full and blue to nearly empty, red and cracked; four hourglasses from calm to red; the cache flame, embers and frost; the wizard mascot dozing, casting, sweating, panicking and cheering">
+  <img src="docs/images/alerts.png" width="600" alt="A red banner, Mana nearly gone: 95%, with a Compact button; the context ring at 30, 60, 86 and 95%, green, orange, red; four limit bars from green to red; the cache flame, embers and frost; the wizard mascot dozing, casting, sweating, panicking and cheering">
 </p>
 
 ### What raises an alarm

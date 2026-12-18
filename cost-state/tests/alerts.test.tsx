@@ -3,7 +3,8 @@ import type { TestBody } from 'claude-code/testing'
 import type { SessionMeasureInput, SessionUsage } from 'claude-code'
 
 import { settle } from '../hooks/alerts'
-import { CTX_AT, cacheSvg, flaskSvg, hourglassSvg, levelOf, vialSvg } from '../hooks/fx'
+import { CTX_AT, cacheSvg, levelOf } from '../hooks/fx'
+import { APPLE, ringSvg } from '../hooks/look'
 import { halfBlocks, MASCOT_H, MASCOT_W, mascotFrames } from '../hooks/mascot-art'
 import type { Mood } from '../hooks/mascot-art'
 
@@ -103,13 +104,14 @@ test('in the terminal the context climbing to warn toasts once; critical raises 
   expect(w.toasts.some(t => t.place === 'bar' && t.key === 'alarm' && t.text.includes('94%'))).toBe(true)
   expect(w.notes.map(n => n.key)).toEqual(['ctx'])
 
-  // The pane wears it: a banner with a rune, the flask and the vial, and a button to compact.
+  // The pane wears it: a banner with a rune, the ring pulsing red, and a button to compact.
   const desk = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect((await desk.find({ type: 'Text', text: /Mana nearly gone: 94%/ }))?.text).toBe('Mana nearly gone: 94%')
   expect(await desk.find({ type: 'Button', key: 'compact' })).toBeDefined()
   const sources = (await desk.findAll({ type: 'Svg' })).map(s => String(s.props.source))
-  expect(sources).toContain(flaskSvg(94))
-  expect(sources).toContain(vialSvg(94))
+  expect(sources).toContain(ringSvg(94))
+  expect(ringSvg(94)).toContain(APPLE.red)
+  expect(ringSvg(94)).toContain('repeatCount="indefinite"')
   await desk.unmount()
   // The terminal has no drawings: the banner speaks in words.
   const term = await $.ui.mount({ ...PANE, surface: 'terminal' })
@@ -117,14 +119,14 @@ test('in the terminal the context climbing to warn toasts once; critical raises 
   expect((await term.find({ type: 'Text', text: /^⚠$/ }))?.text).toBe('⚠')
   await term.unmount()
 
-  // A compaction: the bar line and the notification are taken back, the mana pours back.
+  // A compaction: the bar line and the notification are taken back, the ring winds back down.
   fig.ctx = 20
   await $.session.measure(measure(w.usage()))
   expect(w.toasts.some(t => t.key === 'alarm' && t.isRemoval)).toBe(true)
   expect(w.cancels).toContain('ctx')
   const back = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const after = (await back.findAll({ type: 'Svg' })).map(s => String(s.props.source))
-  expect(after).toContain(flaskSvg(20, { from: 94 }))
+  expect(after).toContain(ringSvg(20, { from: 94 }))
   expect(await back.find({ type: 'Text', text: /Mana nearly gone/ })).toBeUndefined()
   await back.unmount()
   // No sound: it waits for the person to turn it on.
@@ -159,7 +161,9 @@ test('a rate limit at critical notifies now and books a note for when it resets'
   expect(w.notes[1]?.at).toBe(new Date('2026-12-13T18:00:00').getTime())
   const desk = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect((await desk.find({ type: 'Text', text: /5 h limit: 91%/ }))?.text).toBe('5 h limit: 91%')
-  expect((await desk.findAll({ type: 'Svg' })).map(s => String(s.props.source))).toContain(hourglassSvg(91))
+  // Its bar turns red.
+  const bars = (await desk.findAll({ type: 'Svg' })).map(s => String(s.props.source)).filter(src => src.includes('rx="3"'))
+  expect(bars.some(src => src.includes(`fill="${APPLE.red}"`))).toBe(true)
   await desk.unmount()
   // The bar keeps one line a plugin: the context and the limit share it.
   fig.ctx = 95

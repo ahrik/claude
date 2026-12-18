@@ -70,7 +70,8 @@ export function kit($: EngineInterface, e: RenderInput) {
     if (Svg)
       return (
         <Box flexDirection="row" height={1} width={width} alignItems="center">
-          <Svg source={capsuleSvg(percent, fill, width * PX)} alt={`${Math.round(clamp(percent))}%`} width={width * PX} height={6} />
+          {/* No width: the drawing takes the Box's, so the bar fills its cells whatever a cell measures. */}
+          <Svg source={capsuleSvg(percent, fill)} alt={`${Math.round(clamp(percent))}%`} height={6} />
         </Box>
       )
     const full = Math.round((clamp(percent) / 100) * width)

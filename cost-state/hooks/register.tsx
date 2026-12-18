@@ -678,7 +678,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
         {upd.state === 'idle' ? (
           <Button key="update" label={fill(d.update.button, { v: upd.remote ?? '' })} plain onPress={() => runUpdate($)}>
-            <Text color="claude" weight="bold" wrap="truncate-end">
+            <Text color={isTerminal ? 'claude' : APPLE.blue} weight={isTerminal ? 'bold' : 'semibold'} wrap="truncate-end">
               {fill(d.update.button, { v: upd.remote ?? '' })}
             </Text>
           </Button>
@@ -688,7 +688,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           </Text>
         ) : upd.state === 'done' ? (
           <>
-            <Text color="success" weight="bold" wrap="truncate-end">
+            <Text color={isTerminal ? 'success' : APPLE.green} weight={isTerminal ? 'bold' : 'semibold'} wrap="truncate-end">
               {fill(d.update.done, { v: upd.installed ?? upd.remote ?? '' })}
             </Text>
             <Text dimColor size="footnote">
@@ -698,7 +698,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         ) : (
           <>
             <Button key="update" label={d.update.retry} plain onPress={() => runUpdate($)}>
-              <Text color="error" weight="bold" wrap="truncate-end">
+              <Text color={isTerminal ? 'error' : APPLE.red} weight={isTerminal ? 'bold' : 'semibold'} wrap="truncate-end">
                 {d.update.failed}
               </Text>
             </Button>
@@ -1296,7 +1296,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
                 ) : (
                   <Row k={limitName(d, r.kind)} v={shareOf(r)} />
                 )}
-                <Meter percent={filled} width={barW} color={tone} />
+                <Meter percent={filled} width={isTerminal ? barW : Math.max(6, inner)} color={tone} />
                 {resets}
               </Box>
             )

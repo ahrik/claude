@@ -120,10 +120,13 @@ export function ringSvg(pct: number, opt: RingOptions = {}) {
 
 // ---------- capsule bars ----------
 
-/** A level as a capsule `w`×6 units: a gray track, the filled share in `color` with round ends. */
-export function capsuleSvg(pct: number, color: string, w = 100) {
-  const full = (Math.max(0, Math.min(100, pct)) / 100) * w
+/**
+ * A level as a capsule 6 units high: a gray track, the filled share in `color` with round ends.
+ * It has no viewBox: drawn as wide as the cells it is given, its ends stay round at any width.
+ */
+export function capsuleSvg(pct: number, color: string) {
+  const share = Math.max(0, Math.min(100, pct))
   // A sliver under the capsule's own roundness still shows as a dot.
-  const fill = full <= 0 ? '' : `<rect width="${Math.max(6, full).toFixed(2)}" height="6" rx="3" fill="${color}"/>`
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 6" preserveAspectRatio="none"><rect width="${w}" height="6" rx="3" fill="${SURFACE.track}"/>${fill}</svg>`
+  const fill = share <= 0 ? '' : `<rect width="${share.toFixed(1)}%" height="6" rx="3" fill="${color}"/><rect width="6" height="6" rx="3" fill="${color}"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="6"><rect width="100%" height="6" rx="3" fill="${SURFACE.track}"/>${fill}</svg>`
 }

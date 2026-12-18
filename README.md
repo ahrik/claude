@@ -261,7 +261,13 @@ Each window has its share used, the time it resets (in your local time, e.g. `re
 |---|---|
 | **5 h** | The 5-hour usage window. |
 | **7 days** | The weekly window. |
+| **Fable · 7 days** | The week's limit for Fable alone, where your plan has one. |
 | **budget** | A spend limit, where your account has one. |
+
+Claude Code reports the 5-hour and 7-day windows itself. The Fable week is not among them, so the pane asks your
+account's usage (`api.anthropic.com/api/oauth/usage`, what `/usage` reads) with the session's own sign-in, which stays
+with Claude Code: when the session starts and as a turn ends, at most once in five minutes. With an API key, without a
+network, or on a plan without a Fable limit the row is simply not there. It warns at 80% and 90% like the other windows.
 
 ### Activity
 

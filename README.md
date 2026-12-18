@@ -140,7 +140,13 @@ The pane is a column of cards, top to bottom: the **EN / RU / UZ** language swit
 **Limits**, **Activity**, **Skills**, **All time**, a footnote, and the **Guild** at the bottom. The cards can be put
 in another order (see below).
 
-**Folding a card.** A press on a card's title (▾ 💰 Spend) folds the card to that one line, with the few figures that
+**The look.** In the desktop app the pane is drawn after Apple's settings lists: each card is a soft gray panel with
+no colored frame, its title in small gray words above it beside a tile of one of Apple's system colors (💰 green,
+🧠 indigo, 💡 yellow, ⏳ orange, ⚡ blue, 📜 purple, 🏛 gray). Big figures are in the text's own color; color is kept
+for what it says: the context's ring, the bars and the dots. The languages are a segmented control. The terminal keeps
+its rounded frames in each card's color, emoji titles and bars of block characters.
+
+**Folding a card.** A press on a card's title (▾ 💰 Spend in the terminal, Spend ⌄ in the app) folds the card to that one line, with the few figures that
 matter most beside the title; another press (▸) opens it again. Which cards are folded is kept across sessions: every
 chat after opens the pane the same way.
 
@@ -171,7 +177,7 @@ Bars and figures that show how full something is take a color by level, everywhe
 | Level | Color |
 |---|---|
 | under 50% | green |
-| 50% to 79% | amber |
+| 50% to 79% | orange (amber in the terminal) |
 | 80% and over | red |
 
 ### Spend
@@ -198,11 +204,11 @@ How full Claude's context window is, as Claude Code reports it.
 
 | Row | What it is |
 |---|---|
-| **big figure** | The share of the context window in use, e.g. `48%`, with `96.4k / 200k` (tokens in use / the window's size) beside it, and a bar. Until Claude's first reply there is no figure yet: *"No data until the first reply"*. |
+| **big figure** | The share of the context window in use, e.g. `48%`, with `96.4k / 200k` (tokens in use / the window's size). In the app an activity ring beside it fills with the share used; in the terminal a bar is under it. Until Claude's first reply there is no figure yet: *"No data until the first reply"*. |
 | **Prompt cache** | 🔥 **warm** (with how long it stays warm, e.g. `5m`) while Claude Code's prompt cache still holds the conversation, so the next request reads it cheaply. 🧊 **cold** once it has expired, and the next request writes it again at full price. |
 | **tokens this session** | The tokens used by every turn of the session, Claude's and its helpers', in four counts: **In** (input), **Out** (output), **Cache rd** (input read from the prompt cache) and **Cache wr** (input written to the prompt cache). |
 
-The card's frame color follows the context level (green, amber, red).
+The ring takes the context level's color (green, orange, red); in the terminal the card's frame does.
 
 Under the figure is a row of buttons for what you can do about the context:
 
@@ -381,7 +387,7 @@ Reading one hero, top row then bottom row:
 - **2m 14s**: how long the hero has been at its current task, shown while it works.
 - **● line**: the dot's color is the hero's state; the words say what it is doing or how it is.
 
-The card's header counts the guild: **⚔ 3 on a quest** is how many heroes are working now (Claude included), and
+The card's header counts the guild: **3 on a quest** (⚔ 3 on a quest in the terminal) is how many heroes are working now (Claude included), and
 **🏆 1** is how many helpers have finished their task.
 
 ### Who is in it
@@ -599,7 +605,7 @@ so a figure that wobbles around 80% does not raise the alarm again and again.
 Besides the levels, a few moments play once:
 
 - **The mana comes back.** The context drops by 20 points or more from 50% or above (a compaction or `/clear`): the
-  flask refills before your eyes.
+  ring winds back down before your eyes.
 - **The cache goes cold.** The prompt cache expires: the flame frosts over. In the cache's last minute the flame dies
   down to embers and the row says *cooling*.
 - **A costly request.** A turn costs $0.50 or more and at least three times the average turn before it: coins spill
@@ -612,13 +618,13 @@ Besides the levels, a few moments play once:
 
 | | Context | Rate limit |
 |---|---|---|
-| **notice** | the flask and the vial turn amber | the hourglass turns amber |
+| **notice** | the ring turns orange | the limit's bar turns orange |
 | **warn** | a red banner at the top of the pane with a **Compact** button; a toast | a red banner with the reset time; a toast |
-| **critical** | the flask shakes, cracks and drips; a line on Claude Code's bar; a system notification | the sand runs fast; a line on the bar; a system notification, and one more when the window resets |
+| **critical** | the ring pulses red; a line on Claude Code's bar; a system notification | the bar is red; a line on Claude Code's bar; a system notification, and one more when the window resets |
 
-- **The flask** stands beside Claude's figure in the Context card. Its mana is the context still free: blue while
-  calm, amber, then red. A vial of the same mana replaces the context meter.
-- **The hourglass** stands beside each limit row; the sand that has fallen is the share used.
+- **The ring** stands beside the figure in the Context card, its arc the share used: green, orange from 50%, red
+  from 80%. At warn it breathes, at critical it pulses.
+- **The bar** under each limit row is the share used (for Fable, what is left), in the same colors.
 - **The banner** names the worst alarm of the moment with a pulsing rune. Its **Compact** button compacts the
   conversation, as `/compact` does: at once, or, while Claude is answering, as soon as the turn ends.
 - **The bar line** stays up while a level is critical and goes when it falls; every critical alarm shares the one

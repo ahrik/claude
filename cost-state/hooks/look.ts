@@ -68,6 +68,15 @@ export function tileSvg(tint: Tint, glyph: GlyphName) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect width="20" height="20" rx="5" fill="${APPLE[tint]}"/>${mark}</svg>`
 }
 
+/**
+ * A fold's chevron, 12×12 units, drawn so it sits in the middle of the title's line whatever the
+ * font: pointing down while the card is open, right while it is folded.
+ */
+export function chevronSvg(isOpen: boolean) {
+  const d = isOpen ? 'M3 4.5l3 3 3-3' : 'M4.5 3l3 3-3 3'
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path d="${d}" fill="none" stroke="${APPLE.gray}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+}
+
 // ---------- the context ring ----------
 
 const RING_R = 15

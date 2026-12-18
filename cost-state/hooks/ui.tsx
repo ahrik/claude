@@ -1,6 +1,6 @@
 import type { Color, ElementConstructor, EngineInterface, LinkProps, RenderChildren, RenderInput, SvgProps } from 'claude-code'
 
-import { APPLE, capsuleSvg, levelTone, SURFACE, tileSvg } from './look'
+import { APPLE, capsuleSvg, chevronSvg, levelTone, SURFACE, tileSvg } from './look'
 import type { GlyphName, Tint } from './look'
 
 // ---------- formatting ----------
@@ -160,9 +160,13 @@ export function kit($: EngineInterface, e: RenderInput) {
         </Text>
         {/* The fold's chevron right after the title, on its line. */}
         {fold ? (
-          <Text dimColor size="footnote">
-            {isFolded ? '›' : '⌄'}
-          </Text>
+          Svg ? (
+            <Box flexShrink={0} width={1} height={1} justifyContent="center" alignItems="center">
+              <Svg source={chevronSvg(!isFolded)} alt={isFolded ? '›' : '⌄'} width={12} height={12} />
+            </Box>
+          ) : (
+            <Text dimColor>{isFolded ? '›' : '⌄'}</Text>
+          )
         ) : null}
       </Box>
     )

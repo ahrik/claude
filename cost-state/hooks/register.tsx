@@ -16,6 +16,8 @@ import { moodOf, MASCOT_H, MASCOT_W } from './mascot-art'
 import { asLang, DEFAULT_LANG, DICTS, isLang, LANG_KEY, LANGS } from './i18n'
 import { GROUPS, isGroupOpen, loadCatalog, readCatalog, runSkill, setSkillOn, toggleGroup } from './skills'
 import { findForProject, installPick, readFinder, reloadPlugins } from './finder'
+import { hereOf, installPack, isInstalled, loadHere, MORE, ratingText, readCurated, reloadPacks, repoUrl, sortedPacks, STARS_AS_OF, usesOf } from './curated'
+import type { CuratedPack } from './curated'
 import type { Dict } from './i18n'
 import { dur, kit, levelColor, money, short, tok } from './ui'
 import type { Fold } from './ui'
@@ -365,6 +367,7 @@ export const register: Register = on => {
     await crewStart($)
     // The skills list never holds up the start.
     void loadCatalog($).catch(() => undefined)
+    void loadHere($).catch(() => undefined)
     // A newer published version shows a button in the pane; the look never holds up the start.
     startUpdateChecks($)
     // The week's Fable limit comes from the account, not the engine; the look never holds up the start.
@@ -513,6 +516,7 @@ export const register: Register = on => {
     if (!ran.skip) await resetTipCounts($).catch(() => undefined)
     if (!ran.skip) await bindSession($).catch(() => undefined)
     if (!ran.skip) void loadCatalog($).catch(() => undefined)
+    if (!ran.skip) void loadHere($).catch(() => undefined)
     return ran
   }).catch(($, e, next) => next(e))
 
@@ -1065,6 +1069,86 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         ) : null}
       </Box>
     )
+  // The third-party packs, picked by hand: a rating, GitHub stars, how often each is worth
+  // reaching for and how often you ran it; + installs it for this project alone.
+  const cur = await readCurated($)
+  const wc = ws.curated
+  const here = hereOf(cur)
+  const allTime = ((await $.store.get(SKILLS_KEY).catch(() => undefined)) ?? {}) as Record<string, number>
+  const starsAsOf = STARS_AS_OF.split('-').reverse().join('.')
+  const packRow = (pk: CuratedPack) => {
+    const isHad = cur.installed.includes(pk.id) || isInstalled(pk, here, cat.skills)
+    const isInstalling = cur.installing === pk.id
+    const runs = usesOf(pk, here, used, allTime)
+    const command = pk.install.kind === 'command' && cur.shown.includes(pk.id) ? pk.install.command : undefined
+    const about = `${wc.freq[pk.freq]} · ${wc.packs[pk.id]}`
+    return (
+      <Box flexDirection="column">
+        <Box flexDirection="row" justifyContent="space-between" gap={1}>
+          <Box flexDirection="row" flexShrink={1}>
+            <Text color={isHad ? 'success' : 'claude'}>{isHad ? '✓ ' : '◇ '}</Text>
+            <Text wrap="truncate-end">{short(pk.title, Math.max(6, nameW - 14))}</Text>
+          </Box>
+          <Box flexDirection="row" flexShrink={0} gap={1}>
+            <Text color="warning">{ratingText(pk.rating)}</Text>
+            <Text tabular dimColor>
+              {tok(pk.stars)}
+            </Text>
+            {runs.total > 0 ? (
+              <Text tabular dimColor>
+                {`${runs.n} / ${runs.total}`}
+              </Text>
+            ) : null}
+            {isHad ? null : isInstalling ? (
+              <Text dimColor>{wc.adding}</Text>
+            ) : (
+              <Button key={`curated-install-${pk.id}`} label={`${wc.add}: ${pk.title}`} plain dimColor={cur.installing !== undefined} onPress={() => installPack($, pk, d).catch(() => undefined)}>
+                <Text color="claude">+</Text>
+              </Button>
+            )}
+          </Box>
+        </Box>
+        <Box paddingLeft={2}>
+          <Text dimColor size="caption">
+            {about}
+            {'  '}
+            {Link ? <Link href={repoUrl(pk)} label={wc.github} /> : null}
+          </Text>
+        </Box>
+        {command ? (
+          <Box paddingLeft={2}>
+            <Text size="caption">{`$ ${command}`}</Text>
+          </Box>
+        ) : null}
+      </Box>
+    )
+  }
+  const curatedPart = (
+    <Box flexDirection="column">
+      {groupHead('curated', wc.group, sortedPacks().length)}
+      {isGroupOpen(cat, 'curated') ? (
+        <Box flexDirection="column">
+          <Text dimColor size="caption">
+            {wc.legend.replace('{d}', starsAsOf)}
+          </Text>
+          {sortedPacks().map(packRow)}
+          {cur.needsReload ? (
+            <Button key="curated-reload" label={ws.find.reload} plain onPress={() => reloadPacks($, d).catch(() => undefined)}>
+              <Text color="success">{`⟳ ${ws.find.reload}`}</Text>
+            </Button>
+          ) : null}
+          {Link ? (
+            <Text dimColor size="caption">
+              {`${wc.more} `}
+              {MORE.flatMap((m, i) => (i > 0 ? [' · ', <Link href={m.href} label={m.label} />] : [<Link href={m.href} label={m.label} />]))}
+            </Text>
+          ) : (
+            <Text dimColor size="caption">{`${wc.more} ${MORE.map(m => m.href).join(' · ')}`}</Text>
+          )}
+        </Box>
+      ) : null}
+    </Box>
+  )
   const skillsBody = (
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between" gap={1}>
@@ -1076,7 +1160,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           <Text>○</Text>
           {` ${ws.legend.off}`}
         </Text>
-        <Button key="skills-refresh" label={ws.refresh} plain onPress={() => loadCatalog($).catch(() => undefined)}>
+        <Button key="skills-refresh" label={ws.refresh} plain onPress={() => void Promise.all([loadCatalog($), loadHere($)]).catch(() => undefined)}>
           <Text color="claude">↻</Text>
         </Button>
       </Box>
@@ -1088,6 +1172,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
         <Text dimColor>{ws.none}</Text>
       )}
       {finderPart}
+      {curatedPart}
       {cat.isLoaded && cat.skills.length === 0 ? <Text dimColor>{ws.empty}</Text> : null}
       {GROUPS.map(groupOf)}
       {others.length > 0 ? (

@@ -352,6 +352,51 @@ A plugin that installs by running a command of its marketplace needs your yes, w
 the card names the command to run in a terminal instead. **🔍 Search again** looks again, for instance after you add
 a marketplace. The results last for the session.
 
+#### Third-party packs
+
+Under the search, **Third-party packs** lists strong sets of skills from outside the marketplaces Claude Code knows at
+first, picked by hand. Each row has the pack's rating, its GitHub stars, and, once you have run its skills, your
+runs **this session / all time**; under it, how often it is worth reaching for, what it is for, and a link to GitHub.
+The packs come best first: by rating, then by stars.
+
+| Pack | Rating | Stars on 18.12.2026 | How often | What it is for | How it installs |
+|---|---|---|---|---|---|
+| [mattpocock/skills](https://github.com/mattpocock/skills) | ★5 | 351.6k | per task | skills of a strong engineer; `grill-me` interviews you on a task before the code | plugin `mattpocock-skills@claude-plugins-official` |
+| [superpowers](https://github.com/obra/superpowers) | ★5 | 340.2k | per task | a factory for big existing projects: brainstorm, plan, TDD, review | plugin `superpowers@claude-plugins-official` |
+| [ponytail](https://github.com/dietrichgebert/ponytail) | ★4.5 | 215.8k | every day | the lazy senior dev: less code, YAGNI, no filler | plugin `ponytail@ponytail` |
+| [UI/UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | ★4 | 165.2k | per task | design sense for UI: styles, palettes, layouts | plugin `ui-ux-pro-max@ui-ux-pro-max-skill` |
+| [Spec Kit](https://github.com/github/spec-kit) | ★4 | 156.1k | per project | GitHub's spec-driven development | command: `uv tool install specify-cli && specify init --here --integration claude` |
+| [Vercel agent skills](https://github.com/vercel-labs/agent-skills) | ★4 | 36.1k | per task | React, Next.js and the web | command: `npx skills add vercel-labs/agent-skills` |
+| [GSD Core](https://github.com/open-gsd/gsd-core) | ★4 | 12.4k | per project | light spec-driven development and context engineering | plugin `gsd-core@gsd-core` |
+| [Trail of Bits](https://github.com/trailofbits/skills) | ★4 | 9.0k | now and then | security research and audits, 48 plugins | marketplace `trailofbits` |
+| [AI Factory](https://github.com/lee-to/ai-factory) | ★4 | 1.2k | per project | a factory for new projects: context, specs and workflows set up for you | command: `npm install -g ai-factory && ai-factory init` |
+| [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) | ★3.5 | 57.0k | per project | a heavy agile process with roles | command: `npx bmad-method install -m method -t claude-code` |
+| [wshobson/agents](https://github.com/wshobson/agents) | ★3.5 | 43.9k | now and then | agents and workflows for many stacks, 94 plugins | marketplace `claude-code-workflows` |
+| [claude-skills](https://github.com/alirezarezvani/claude-skills) | ★3 | 31.4k | now and then | 400+ skills across engineering, product and business | marketplace `claude-code-skills` |
+| [VoltAgent subagents](https://github.com/VoltAgent/awesome-claude-code-subagents) | ★3 | 27.4k | now and then | 100+ subagents in 10 plugins | marketplace `voltagent-subagents` |
+
+| Mark | Meaning |
+|---|---|
+| ✓ | the project has it: its plugin installed for you or for this project, its marketplace known, or its skills found |
+| ◇ **+** | not here yet; **+** brings it in, as below |
+
+What **+** does depends on the pack:
+
+- **a plugin**: adds its marketplace when Claude Code does not know it yet, as
+  `claude plugin marketplace add <owner/repo> --scope local`, then installs the plugin as
+  `claude plugin install <plugin>@<marketplace> --scope local`. Both go into the project's
+  `.claude/settings.local.json`, which git does not share. **⟳ Turn them on now: /reload-plugins** then brings its
+  skills into the session. A plugin that wants your yes is left to you, as with 🔍.
+- **a marketplace of many plugins** (Trail of Bits, wshobson, claude-skills, VoltAgent): only adds the marketplace,
+  for this project alone. **🔍 Find skills for this project** then picks from its plugins the ones that fit.
+- **not a plugin** (AI Factory, Spec Kit, Vercel, BMAD): runs nothing. The command to run in a terminal shows under
+  the pack and in a toast.
+
+The rating is the card's own; the stars are a snapshot of the day above, so nothing is fetched. A pack's runs are
+those of its skills: `superpowers:…` for superpowers, `aif-…` for AI Factory, and for a marketplace the skills of its
+plugins the project has. **More:** at the foot of the group links to lists of yet more: awesome-claude-code,
+awesome-claude-skills and skills.sh.
+
 ### All time
 
 Totals over every session the plugin has seen, kept between sessions.
@@ -692,8 +737,9 @@ The plugin keeps a few things in its own local storage in Claude Code:
 - the tips you hid.
 
 The one file it writes is the project's `.claude/settings.local.json`, and only when you press a skill's on / off
-switch in the Skills card (see [Skills](#skills)). A plugin installed with **+** in that card is written there too,
-by `claude plugin install --scope local`.
+switch in the Skills card (see [Skills](#skills)). A plugin installed with **+** in that card, or a third-party
+pack's marketplace added there, is written there too, by `claude plugin install --scope local` and
+`claude plugin marketplace add --scope local`.
 
 Everything else (this session's figures, the guild, actions, ranks, your title) belongs to the session and starts
 over in the next one.

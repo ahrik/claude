@@ -3,6 +3,7 @@ import type { TestBody } from 'claude-code/testing'
 
 import { answerOf, FINDER_MODEL, installArgv, installReportOf, MAX_PICKS, picksOf } from '../hooks/finder'
 import { DICTS } from '../hooks/i18n'
+import { kept } from './open'
 
 type On = Parameters<TestBody>[1]
 
@@ -43,7 +44,7 @@ type Run = { exitCode: number; stdout: string; stderr?: string }
 function world(on: On, opts: { lang?: string; model?: Model; run?: Run; marketplaces?: boolean } = {}) {
   mock.clock(on, { now: 1_000_000 })
   const store: Record<string, unknown> = opts.lang ? { lang: opts.lang } : {}
-  on('store.get', (_, e) => ({ value: store[(e as { key: string }).key] }))
+  on('store.get', (_, e) => ({ value: kept(store, (e as { key: string }).key) }))
   on('store.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
     store[key] = value

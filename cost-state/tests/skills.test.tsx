@@ -3,6 +3,7 @@ import type { TestBody } from 'claude-code/testing'
 
 import { DICTS } from '../hooks/i18n'
 import { frontmatterOf, LOCAL_SETTINGS, withSkill } from '../hooks/skills'
+import { kept } from './open'
 
 type On = Parameters<TestBody>[1]
 
@@ -35,7 +36,7 @@ const skillMd = (name: string, extra = '') => `---\nname: ${name}\ndescription: 
 function world(on: On, opts: { local?: string; project?: Settings; conflicts?: number } = {}) {
   const clock = mock.clock(on, { now: 1_000_000 })
   const store: Record<string, unknown> = {}
-  on('store.get', (_, e) => ({ value: store[(e as { key: string }).key] }))
+  on('store.get', (_, e) => ({ value: kept(store, (e as { key: string }).key) }))
   on('store.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
     store[key] = value

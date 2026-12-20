@@ -6,6 +6,7 @@ import type { Dict } from '../hooks/i18n'
 import { rankIndex, rankMark } from '../hooks/lines'
 import { kindOf, spriteSvg } from '../hooks/sprites'
 import { CHECK_EVERY_MS, compareVersions, PLUGIN_ID, REMOTE_MANIFEST } from '../hooks/update'
+import { kept } from './open'
 
 const PANE = {
   plugin: 'cost-stats',
@@ -39,7 +40,7 @@ test('the pane shows cost, context and tool counts on every surface', async ($, 
   on('ui.status', () => ({ value: undefined }))
   on('clock.now', () => ({ value: 1_000_000 }))
   on('clock.every', () => ({ value: undefined }))
-  on('store.get', (_, e) => ({ value: store[(e as { key: string }).key] }))
+  on('store.get', (_, e) => ({ value: kept(store, (e as { key: string }).key) }))
   on('store.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
     store[key] = value
@@ -103,7 +104,7 @@ test('the band above the prompt shows the cost and toggles the pane', async ($, 
   on('ui.open', (_, e) => (opened.push((e as { id: string }).id), (isUp = true), { value: { isPlaced: true } }))
   on('ui.close', (_, e) => (closed.push((e as { id: string }).id), (isUp = false), { value: undefined }))
   on('ui.panes', () => ({ value: isUp ? [{ id: 'cost-stats', title: 'Spend', isShown: true, isFocused: false, isPlaced: true }] : [] }))
-  on('store.get', (_, e) => ({ value: store[(e as { key: string }).key] }))
+  on('store.get', (_, e) => ({ value: kept(store, (e as { key: string }).key) }))
   on('store.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
     store[key] = value
@@ -133,7 +134,7 @@ test('the band above the prompt shows the cost and toggles the pane', async ($, 
 
 test('the pane lists the skills used, this session and in all', async ($, on) => {
   const store: Record<string, unknown> = { skills: { 'code-review': 4 } }
-  on('store.get', (_, e) => ({ value: store[(e as { key: string }).key] }))
+  on('store.get', (_, e) => ({ value: kept(store, (e as { key: string }).key) }))
   on('store.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
     store[key] = value
@@ -148,6 +149,8 @@ test('the pane lists the skills used, this session and in all', async ($, on) =>
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   // The counts land unawaited, so the skill never waits on them: draw again once they have.
   await ui.redraw()
+  // No session has started, so the folds are as by default: the Skills card opens on a press.
+  await ui.press({ key: 'fold-skills' })
   expect((await ui.find({ type: 'Text', text: /^Skills$/ }))?.text).toBe('Skills')
   expect((await ui.find({ type: 'Text', text: /plugin-authoring/ }))?.text).toContain('plugin-authoring')
   expect((await ui.find({ type: 'Text', text: /^2 \/ 2$/ }))?.text).toBe('2 / 2')
@@ -165,7 +168,7 @@ test('in a short pane the pinned crew keeps to half its rows, on the terminal an
   on('ui.status', () => ({ value: undefined }))
   on('clock.now', () => ({ value: 1_000_000 }))
   on('clock.every', () => ({ value: undefined }))
-  on('store.get', () => ({ value: undefined }))
+  on('store.get', (_, e) => ({ value: kept({}, (e as { key: string }).key) }))
   on('store.set', () => ({ value: undefined }))
   on('command.register', () => ({ value: { command: 'spend' } }))
   on('session.usage', () => ({ value: { startedAt: 990_000, context: { tokens: 0, window: 200_000, percent: 0 }, rateLimits: [], cost: { usd: 0 } } }))
@@ -197,7 +200,7 @@ test('the crew wears pixel sprites off the terminal and emoji on it', async ($, 
   on('ui.status', () => ({ value: undefined }))
   on('clock.now', () => ({ value: 1_000_000 }))
   on('clock.every', () => ({ value: undefined }))
-  on('store.get', () => ({ value: undefined }))
+  on('store.get', (_, e) => ({ value: kept({}, (e as { key: string }).key) }))
   on('store.set', () => ({ value: undefined }))
   on('command.register', () => ({ value: { command: 'spend' } }))
   on('session.usage', () => ({ value: { startedAt: 990_000, context: { tokens: 0, window: 200_000, percent: 0 }, rateLimits: [], cost: { usd: 0 } } }))
@@ -257,7 +260,7 @@ function guild(
   on('clock.every', (_, e) => (periods.push((e as { ms: number }).ms), { value: undefined }))
   on('clock.after', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
-  on('store.get', (_, e) => ({ value: store[(e as { key: string }).key] }))
+  on('store.get', (_, e) => ({ value: kept(store, (e as { key: string }).key) }))
   on('store.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
     store[key] = value

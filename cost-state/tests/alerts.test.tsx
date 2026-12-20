@@ -7,6 +7,7 @@ import { CTX_AT, cacheSvg, levelOf } from '../hooks/fx'
 import { APPLE, ringSvg } from '../hooks/look'
 import { halfBlocks, MASCOT_H, MASCOT_W, mascotFrames } from '../hooks/mascot-art'
 import type { Mood } from '../hooks/mascot-art'
+import { kept } from './open'
 
 type Kit = Parameters<TestBody>[0]
 type On = Parameters<TestBody>[1]
@@ -38,7 +39,13 @@ type Figures = { ctx: number; limit?: number; usd: number; warm?: boolean; expir
 /** A session with every channel the alarms speak through recorded. */
 function world(on: On, fig: Figures, now = 1_000_000) {
   const clock = mock.clock(on, { now })
-  mock.store(on)
+  const store: Record<string, unknown> = {}
+  on('store.get', (_, e) => ({ value: kept(store, (e as { key: string }).key) }))
+  on('store.set', (_, e) => {
+    const { key, value } = e as { key: string; value: unknown }
+    store[key] = value
+    return { value: undefined }
+  })
   const toasts: { text: string; key?: string; place?: string; isRemoval?: true }[] = []
   const notes: { text: string; key?: string; at?: number }[] = []
   const cancels: string[] = []

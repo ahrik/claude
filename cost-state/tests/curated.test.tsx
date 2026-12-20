@@ -5,6 +5,7 @@ import type { TestBody } from 'claude-code/testing'
 import { CURATED, isInstalled, marketplaceArgv, ratingText, sortedPacks, STARS_AS_OF, usesOf } from '../hooks/curated'
 import type { Here } from '../hooks/curated'
 import { DICTS, LANGS } from '../hooks/i18n'
+import { kept } from './open'
 
 type On = Parameters<TestBody>[1]
 
@@ -42,7 +43,7 @@ function world(on: On, opts: { lang?: string; run?: (argv: readonly string[]) =>
   mock.clock(on, { now: 1_000_000 })
   const store: Record<string, unknown> = { skills: { 'superpowers:brainstorming': 3, 'superpowers:writing-plans': 2, 'other:x': 9 } }
   if (opts.lang) store.lang = opts.lang
-  on('store.get', (_, e) => ({ value: store[(e as { key: string }).key] }))
+  on('store.get', (_, e) => ({ value: kept(store, (e as { key: string }).key) }))
   on('store.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
     store[key] = value

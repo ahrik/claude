@@ -1,0 +1,6 @@
+{
+  "name": "git-status",
+  "version": "0.1.0",
+  "description": "A side pane of the project's git status: the branch and its upstream, changed files with their diffs, local branches and unpushed commits, and warnings such as work straight on main. English, Russian or Uzbek",
+  "types": "./types/index.d.ts"
+}

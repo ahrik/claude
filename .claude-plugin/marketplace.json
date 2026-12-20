@@ -7,6 +7,11 @@
       "name": "cost-stats",
       "source": "./cost-state",
       "description": "A side pane of a Claude Code session's spend and stats: cost, tokens, context, tools, skills, limits and agents. English, Russian or Uzbek"
+    },
+    {
+      "name": "git-status",
+      "source": "./git-status",
+      "description": "A side pane of the project's git status: branch and upstream, changed files with diffs, branches and unpushed commits, and warnings such as work straight on main. English, Russian or Uzbek"
     }
   ]
 }

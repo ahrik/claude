@@ -749,7 +749,8 @@ over in the next one.
 
 A side pane for Claude Code that keeps the project's git status in view while Claude works: the branch and its
 upstream, the changed files with their diffs a press away, the local branches and what is not pushed yet, and
-warnings when something needs a look, such as work going straight into `main`. The pane speaks English by default,
+warnings when something needs a look, such as work going straight into `main`. Its buttons fetch, pull, push, merge
+into main, switch, make and delete branches, stage, stash and commit. The pane speaks English by default,
 and Russian or Uzbek at the press of a button.
 
 ### Install git-status
@@ -779,8 +780,8 @@ On an older Claude Code, add the marketplace first (`/plugin marketplace add ahr
 
 When the session starts; a moment after each call of Bash, Edit, Write, MultiEdit or NotebookEdit (a run of calls
 reads once); at the end of every turn; and every 20 seconds while the pane is wanted, for changes made outside the
-session. The pane only reads: it runs `git status`, `for-each-ref`, `log`, `rev-list`, `stash list` and `diff`,
-with optional locks off, and never changes the repository.
+session. Those reads run `git status`, `for-each-ref`, `log`, `rev-list`, `stash list` and `diff` with optional
+locks off. Only the buttons below change the repository, and only when you press them.
 
 ### The pane, card by card
 
@@ -812,7 +813,31 @@ upstream (∅ when it has none) and, on the right, whether it is merged into the
 the main branch does not have yet. Under them, the commits of the current branch that are not pushed (with no
 upstream: not in the main branch).
 
+### Buttons
+
+Each button runs git itself, in the repository's top folder, with no model turn. Push, merge, delete and stash pop
+first show what they will do, with **Confirm** and **Cancel**; the others run at once. After every action the pane
+reads git again and says how it went: a ✓ line that fades after 15 seconds, or a ✗ line with git's own error that
+stays until the next action.
+
+| Where | Button | Runs |
+|---|---|---|
+| Branch | **Fetch** | `git fetch --prune` |
+| Branch | **Pull ↓n** (with an upstream) | `git pull --ff-only`: never a merge commit behind your back |
+| Branch | **Push ↑n** · asks | `git push`; with no upstream, or one under another name (a branch tracking `main`), `git push -u <remote> <branch>`, so it pushes to its own name and tracks that |
+| Branch | **Merge into main** (when the branch has commits main lacks) · asks | `git switch main`, then `git merge --no-ff -m "Merge branch '<branch>'" <branch>`; you stay on main. Needs a clean tree |
+| Changes | **+** / **−** beside a file | `git add -- <file>` / `git restore --staged -- <file>` (before the first commit, `git rm --cached`) |
+| Changes | **Stage all** / **Unstage all** beside an area | the same, for every file of the area |
+| Changes | **Stash** · **Stash pop** (asks) | `git stash push --include-untracked` · `git stash pop` |
+| Changes | the commit field (when something is staged), Enter | `git commit -m "<message>"` |
+| Branches | a press on another branch | `git switch <branch>` |
+| Branches | **✕** beside a branch merged into main and not ahead of its upstream · asks | `git branch -d <branch>`: git itself refuses a branch that is not merged |
+| Branches | the new branch field, Enter | `git switch -c <name> --no-track origin/main` (from the remote's main, with no upstream; a name git would refuse is refused before anything runs) |
+
+Network steps (fetch, pull, push) may take up to two minutes; the others 30 seconds. Git never prompts in the pane:
+a push that needs a password fails with git's message, so use SSH keys or a credential helper.
+
 ### What git-status keeps
 
 Only whether you want the pane shown and the language you picked, in the plugin's local storage in Claude Code.
-Everything else is read from git each time.
+What you typed in the commit and new branch fields stays for the session. Everything else is read from git each time.

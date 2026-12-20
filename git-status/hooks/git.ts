@@ -10,10 +10,10 @@ const MAX_COMMITS = 15
 /** At most this many lines of a file's diff are shown. */
 export const MAX_DIFF_LINES = 80
 
-type Run = { exitCode: number; stdout: string; stderr: string }
+export type Run = { exitCode: number; stdout: string; stderr: string }
 
-/** Runs git in the session's folder; never rejects, a failure reads as a non-zero exit. */
-async function git($: EngineInterface, args: string[], cwd?: string, timeoutMs = 10_000): Promise<Run> {
+/** Runs git in the session's folder (or `cwd`); never rejects, a failure reads as a non-zero exit. */
+export async function git($: EngineInterface, args: string[], cwd?: string, timeoutMs = 10_000): Promise<Run> {
   try {
     // No pager, no colors, no prompts for credentials, and no locks taken for a mere look.
     return await $.process.run(['git', '--no-pager', '-c', 'color.ui=false', '-c', 'core.quotepath=false', ...args], {

@@ -11,7 +11,7 @@
     {
       "name": "git-status",
       "source": "./git-status",
-      "description": "A side pane of the project's git status: branch and upstream, changed files with diffs, branches and unpushed commits, and warnings such as work straight on main. English, Russian or Uzbek"
+      "description": "A side pane of the project's git status: branch and upstream, changed files with diffs, branches and unpushed commits, warnings such as work straight on main, and buttons for pull, push, merge, branches, stage, stash and commit. English, Russian or Uzbek"
     }
   ]
 }

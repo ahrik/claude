@@ -4,6 +4,7 @@ import type { SessionMeasureInput, SessionUsage } from 'claude-code'
 
 import { resetWhen } from '../hooks/alerts'
 import { ASK_EVERY_MS, FABLE_KIND, fableLimitOf, leftOf, USAGE_URL, withFable } from '../hooks/plan'
+import { kept } from './open'
 
 type On = Parameters<TestBody>[1]
 
@@ -55,7 +56,7 @@ type Account = { answer?: unknown; status?: number; kind?: 'bearer' | 'api-key' 
 function world(on: On, acc: Account, opts: { lang?: string } = {}) {
   const clock = mock.clock(on, { now: 1_000_000 })
   const store: Record<string, unknown> = opts.lang ? { lang: opts.lang } : {}
-  on('store.get', (_, e) => ({ value: store[(e as { key: string }).key] }))
+  on('store.get', (_, e) => ({ value: kept(store, (e as { key: string }).key) }))
   on('store.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
     store[key] = value

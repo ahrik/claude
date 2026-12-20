@@ -66,6 +66,14 @@ const arrows = async (ui: Mounted) => [...(await keys(ui, 'order-up-')), ...(awa
 
 const start = ($: Parameters<TestBody>[0]) => $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
+test('the cards start as Context, Limits, Skills, Tips, Spend, Activity, All time', async ($, on) => {
+  world(on)
+  await start($)
+  const ui = await $.ui.mount(PANE)
+  expect(await drawn(ui)).toEqual(['ctx', 'limits', 'skills', 'tips', 'spend', 'activity', 'allTime'])
+  await ui.unmount()
+})
+
 test('"⇅ Order" puts ↑ ↓ on the cards; a press moves a card, and the order is kept', async ($, on) => {
   const w = world(on)
   await start($)
@@ -75,17 +83,17 @@ test('"⇅ Order" puts ↑ ↓ on the cards; a press moves a card, and the order
 
   await ui.press({ key: 'order-toggle' })
   // The first card has no ↑, the last no ↓.
-  expect(await ui.find({ type: 'Button', key: 'order-up-spend' })).toBeUndefined()
-  expect((await ui.find({ type: 'Button', key: 'order-down-spend' }))?.props.label).toBe(`${EN.order.down}: ${EN.spend.title}`)
+  expect(await ui.find({ type: 'Button', key: 'order-up-ctx' })).toBeUndefined()
+  expect((await ui.find({ type: 'Button', key: 'order-down-ctx' }))?.props.label).toBe(`${EN.order.down}: ${EN.ctx.title}`)
   expect(await ui.find({ type: 'Button', key: 'order-down-allTime' })).toBeUndefined()
   // While ordering, the tips' arrows make way for ↑ ↓.
   expect(await ui.find({ type: 'Button', key: 'tips-next' })).toBeUndefined()
   expect(await ui.find({ type: 'Button', key: 'order-reset' })).toBeUndefined()
 
-  await ui.press({ key: 'order-down-spend' })
-  expect(await drawn(ui)).toEqual(['ctx', 'spend', 'tips', 'limits', 'activity', 'skills', 'allTime'])
+  await ui.press({ key: 'order-down-ctx' })
+  expect(await drawn(ui)).toEqual(['limits', 'ctx', 'skills', 'tips', 'spend', 'activity', 'allTime'])
   await ui.press({ key: 'order-up-allTime' })
-  const moved = ['ctx', 'spend', 'tips', 'limits', 'activity', 'allTime', 'skills']
+  const moved = ['limits', 'ctx', 'skills', 'tips', 'spend', 'allTime', 'activity']
   expect(await drawn(ui)).toEqual(moved)
   expect(w.store.cardOrder).toEqual(moved)
   expect(await ui.find({ type: 'Button', key: 'order-reset' })).toBeDefined()
@@ -114,7 +122,7 @@ test('"Reset order" and /spend order reset put the cards back', async ($, on) =>
 
   w.store.cardOrder = ['tips']
   await start($)
-  expect(await drawn(ui)).toEqual(['tips', 'spend', 'ctx', 'limits', 'activity', 'skills', 'allTime'])
+  expect(await drawn(ui)).toEqual(['tips', 'ctx', 'limits', 'skills', 'spend', 'activity', 'allTime'])
   const res = await $.command.run({ command: 'spend', args: 'order reset', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
   expect(res.text).toBe(EN.order.resetDone)
   expect(await drawn(ui)).toEqual([...CARD_IDS])
@@ -125,11 +133,11 @@ test('a card moves past one that is not drawn, never stuck behind it', async ($,
   const w = world(on, {}, false)
   await start($)
   const ui = await $.ui.mount(PANE)
-  expect(await drawn(ui)).toEqual(['spend', 'ctx', 'tips', 'activity', 'skills', 'allTime'])
+  expect(await drawn(ui)).toEqual(['ctx', 'skills', 'tips', 'spend', 'activity', 'allTime'])
   await ui.press({ key: 'order-toggle' })
-  await ui.press({ key: 'order-down-tips' })
-  expect(await drawn(ui)).toEqual(['spend', 'ctx', 'activity', 'tips', 'skills', 'allTime'])
-  expect(w.store.cardOrder).toEqual(['spend', 'ctx', 'activity', 'limits', 'tips', 'skills', 'allTime'])
+  await ui.press({ key: 'order-up-skills' })
+  expect(await drawn(ui)).toEqual(['skills', 'ctx', 'tips', 'spend', 'activity', 'allTime'])
+  expect(w.store.cardOrder).toEqual(['skills', 'limits', 'ctx', 'tips', 'spend', 'activity', 'allTime'])
   await ui.unmount()
 })
 
@@ -147,7 +155,7 @@ test('folded cards take ↑ ↓ in their summary\'s place while ordering', async
 test('a stored value of another shape keeps what it can, the rest in place', () => {
   expect(asOrder(undefined)).toEqual([...CARD_IDS])
   expect(asOrder('tips')).toEqual([...CARD_IDS])
-  expect(asOrder(['skills', 'nonsense', 'skills', 3, 'spend'])).toEqual(['skills', 'spend', 'ctx', 'tips', 'limits', 'activity', 'allTime'])
+  expect(asOrder(['skills', 'nonsense', 'skills', 3, 'spend'])).toEqual(['skills', 'spend', 'ctx', 'limits', 'tips', 'activity', 'allTime'])
 })
 
 test('every language names the order switch and its presses', () => {

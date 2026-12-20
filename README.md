@@ -137,28 +137,29 @@ stays hidden in later sessions too, until you show it again.
 <img src="docs/images/pane-overview.png" width="300" align="right" alt="The whole pane: language switch, Spend, Context, Limits, Activity, Skills, All time and the guild">
 
 The pane is a column of cards, top to bottom: the **EN / RU / UZ** language switch (with an
-[Update button](#updating) on its left when a newer version is published), **Spend**, **Context**, **Tips**,
-**Limits**, **Activity**, **Skills**, **All time**, a footnote, and the **Guild** at the bottom. The cards can be put
+[Update button](#updating) on its left when a newer version is published), **Context**, **Limits**, **Skills**,
+**Tips**, **Spend**, **Activity**, **All time**, a footnote, and the **Guild** at the bottom. The cards can be put
 in another order (see below).
 
 **The look.** In the desktop app the pane is drawn after Apple's settings lists: each card is a soft gray panel with
-no colored frame, its title in small gray words above it beside a tile of one of Apple's system colors (💰 green,
-🧠 indigo, 💡 yellow, ⏳ orange, ⚡ blue, 📜 purple, 🏛 gray). Big figures are in the text's own color; color is kept
+no colored frame, its title in small gray words above it beside a tile of one of Apple's system colors (🧠 indigo,
+⏳ orange, 📜 purple, 💡 yellow, 💰 green, ⚡ blue, 🏛 gray). Big figures are in the text's own color; color is kept
 for what it says: the context's ring, the bars and the dots. The languages are a segmented control. The terminal keeps
 its rounded frames in each card's color, emoji titles and bars of block characters.
 
-**Folding a card.** A press on a card's title (▾ 💰 Spend in the terminal, Spend ⌄ in the app) folds the card to that one line, with the few figures that
-matter most beside the title; another press (▸) opens it again. Which cards are folded is kept across sessions: every
-chat after opens the pane the same way.
+**Folding a card.** Until you press a title, only **Context** and **Limits** are open; the other cards start folded.
+A press on a card's title (▾ 💰 Spend in the terminal, Spend ⌄ in the app) folds the card to that one line, with the few
+figures that matter most beside the title; another press (▸) opens it again. Which cards are folded or opened is kept
+across sessions: every chat after opens the pane the same way.
 
 | Card | Its line when folded |
 |---|---|
-| Spend | the session's cost · today's |
 | Context | how full it is · the cache's 🔥 / 🪵 / 🧊 |
-| Tips | the title of the tip it shows |
 | Limits | each window with its share used |
-| Activity | the session's time · 🔧 tool calls |
 | Skills | ● on · ◐ by hand · ○ off, counted, and the most used skill with its count |
+| Tips | the title of the tip it shows |
+| Spend | the session's cost · today's |
+| Activity | the session's time · 🔧 tool calls |
 | All time | everything spent |
 
 **Reordering the cards.** **⇅ Order** among the switches at the bottom of the pane puts **↑** and **↓** at the right

@@ -5,6 +5,7 @@ import type { Stats, TipsState } from '../types'
 import { DICTS, LANGS } from '../hooks/i18n'
 import { ALL_TIPS, LEARN, pickTip, tipRing, TIPS } from '../hooks/tips'
 import type { Situation } from '../hooks/tips'
+import { kept } from './open'
 
 type On = Parameters<TestBody>[1]
 
@@ -140,7 +141,7 @@ test('every tip links to an official page, and every language words every tip', 
 /** A session whose context share and store the test sets. */
 function world(on: On, ctx: { percent: number }, store: Record<string, unknown> = {}) {
   mock.clock(on, { now: 1_000_000 })
-  on('store.get', (_, e) => ({ value: store[(e as { key: string }).key] }))
+  on('store.get', (_, e) => ({ value: kept(store, (e as { key: string }).key) }))
   on('store.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
     store[key] = value

@@ -50,12 +50,30 @@ function world(on: On, store: Record<string, unknown> = {}) {
   return { store }
 }
 
-test('a press on a card title folds it to one line of what matters, and keeps that', async ($, on) => {
+test('until a press, only Context and Limits are open; the other cards start folded', async ($, on) => {
+  world(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  for (const id of CARD_IDS) {
+    const label = (await ui.find({ type: 'Button', key: `fold-${id}` }))?.props.label
+    expect(label).toContain(id === 'ctx' || id === 'limits' ? EN.fold.collapse : EN.fold.expand)
+  }
+  expect((await ui.find({ type: 'Text', text: /^tokens this session$/ }))?.text).toBe('tokens this session')
+  expect(await ui.find({ type: 'Text', text: /^Today$/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^Claude worked$/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a press on a card title opens it or folds it to one line of what matters, and keeps that', async ($, on) => {
   const w = world(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const ui = await $.ui.mount(PANE)
-  expect((await ui.find({ type: 'Button', key: 'fold-spend' }))?.props.label).toBe(`${EN.fold.collapse} ${EN.spend.title}`)
+  expect((await ui.find({ type: 'Button', key: 'fold-spend' }))?.props.label).toBe(`${EN.fold.expand} ${EN.spend.title}`)
+
+  await ui.press({ key: 'fold-spend' })
+  expect(w.store.foldedCards).toEqual({ spend: false })
   expect((await ui.find({ type: 'Text', text: /^Today$/ }))?.text).toBe('Today')
+  expect((await ui.find({ type: 'Button', key: 'fold-spend' }))?.props.label).toBe(`${EN.fold.collapse} ${EN.spend.title}`)
 
   await ui.press({ key: 'fold-spend' })
   expect(w.store.foldedCards).toEqual({ spend: true })
@@ -63,26 +81,24 @@ test('a press on a card title folds it to one line of what matters, and keeps th
   expect(await ui.find({ type: 'Text', text: /^Today$/ })).toBeUndefined()
   expect((await ui.find({ type: 'Text', text: /^\$8\.29$/ }))?.text).toBe('$8.29')
   expect((await ui.find({ type: 'Text', text: /· today/ }))?.text).toContain('· today')
-  expect((await ui.find({ type: 'Button', key: 'fold-spend' }))?.props.label).toBe(`${EN.fold.expand} ${EN.spend.title}`)
-  // The other cards stay open.
-  expect((await ui.find({ type: 'Text', text: /^Claude worked$/ }))?.text).toBe('Claude worked')
-
-  await ui.press({ key: 'fold-spend' })
-  expect(w.store.foldedCards).toEqual({})
-  expect((await ui.find({ type: 'Text', text: /^Today$/ }))?.text).toBe('Today')
+  // The other cards stay as they were.
+  expect((await ui.find({ type: 'Text', text: /^tokens this session$/ }))?.text).toBe('tokens this session')
   await ui.unmount()
 })
 
-test('a session after opens with the cards folded as they were left', async ($, on) => {
-  const w = world(on, { foldedCards: { ctx: true, limits: true } })
+test('a session after opens with the cards folded and opened as they were left', async ($, on) => {
+  const w = world(on, { foldedCards: { ctx: true, limits: true, spend: false } })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: /^Cache$/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^tokens this session$/ })).toBeUndefined()
   expect((await ui.find({ type: 'Text', text: /^42%/ }))?.text).toContain('42%')
   expect((await ui.find({ type: 'Text', text: /5 h 30%/ }))?.text).toContain('5 h 30%')
-  // Opening one keeps the other folded in what is stored.
+  expect((await ui.find({ type: 'Text', text: /^Today$/ }))?.text).toBe('Today')
+  // A card the person never pressed stays as by default.
+  expect(await ui.find({ type: 'Text', text: /^Claude worked$/ })).toBeUndefined()
+  // Opening one keeps the others as they were in what is stored.
   await ui.press({ key: 'fold-ctx' })
-  expect(w.store.foldedCards).toEqual({ limits: true })
+  expect(w.store.foldedCards).toEqual({ ctx: false, limits: true, spend: false })
   await ui.unmount()
 })
 
@@ -98,11 +114,12 @@ test('every card folds on every surface', async ($, on) => {
   }
 })
 
-test('a stored value of another shape folds nothing', async ($, on) => {
-  world(on, { foldedCards: { spend: 'yes', nonsense: true } })
+test('a stored value of another shape leaves the cards as by default', async ($, on) => {
+  world(on, { foldedCards: { spend: 'yes', ctx: 1, nonsense: true } })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const ui = await $.ui.mount(PANE)
-  expect((await ui.find({ type: 'Text', text: /^Today$/ }))?.text).toBe('Today')
+  expect(await ui.find({ type: 'Text', text: /^Today$/ })).toBeUndefined()
+  expect((await ui.find({ type: 'Text', text: /^tokens this session$/ }))?.text).toBe('tokens this session')
   await ui.unmount()
 })
 

@@ -78,8 +78,32 @@ export type GitSnap = {
 /** The diff of one file the person opened in the pane. */
 export type OpenDiff = { path: string; lines: string[]; isCut: boolean }
 
+/** What a button in the pane does to the repository. */
+export type Action =
+  | { kind: 'fetch' }
+  | { kind: 'pull' }
+  | { kind: 'push' }
+  | { kind: 'merge'; branch: string; into: string }
+  | { kind: 'switch'; branch: string }
+  | { kind: 'create'; branch: string }
+  | { kind: 'delete'; branch: string }
+  | { kind: 'stage'; paths: string[] }
+  | { kind: 'unstage'; paths: string[] }
+  | { kind: 'stash' }
+  | { kind: 'pop' }
+  | { kind: 'commit'; message: string }
+
+/** An action waiting for the person's Confirm in the pane. */
+export type Pending = { action: Action; question: string }
+
+/** How the last action went: its words, and git's own first line when it failed. */
+export type ActionResult = { kind: Action['kind']; isOk: boolean; text: string; at: number }
+
+/** What the person has typed in the pane's fields and not yet sent. */
+export type Drafts = { commit: string; branch: string }
+
 declare module 'claude-code' {
   interface PluginState {
-    'git-status': { snap: Shaped<GitSnap>; lang: Lang; isPaneWanted: boolean; diff: Shaped<OpenDiff | null>; isBusy: boolean }
+    'git-status': { snap: Shaped<GitSnap>; lang: Lang; isPaneWanted: boolean; diff: Shaped<OpenDiff | null>; isBusy: boolean; pending: Shaped<Pending | null>; result: Shaped<ActionResult | null>; running: string; drafts: Shaped<Drafts> }
   }
 }

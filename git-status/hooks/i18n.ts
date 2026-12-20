@@ -1,4 +1,4 @@
-import type { ChangeArea, Lang, WarningKind } from '../types'
+import type { Action, ChangeArea, Lang, WarningKind } from '../types'
 
 /**
  * Every word the pane and `/git-status` show, in each language the pane speaks. English is the
@@ -68,6 +68,42 @@ export type Dict = {
   // the warnings card
   warnings: string
   warning: Record<WarningKind, string>
+
+  // the buttons
+  act: {
+    fetch: string
+    pull: string
+    push: string
+    merge: string
+    delete: string
+    switchTo: string
+    newBranch: string
+    newBranchHint: string
+    create: string
+    stage: string
+    unstage: string
+    stageAll: string
+    unstageAll: string
+    stash: string
+    pop: string
+    commit: string
+    commitHint: string
+    confirm: string
+    cancel: string
+    running: string
+    /** What a finished action says; `{b}` the branch, `{n}` a count. */
+    done: Record<Action['kind'], string>
+    failed: string
+    noUpstream: string
+    detached: string
+    needClean: string
+    isCurrent: string
+    emptyMessage: string
+    badName: string
+    stale: string
+  }
+  /** The questions a Confirm asks. */
+  ask: { push: string; pushProtected: string; merge: string; delete: string; pop: string }
 }
 
 const en: Dict = {
@@ -129,6 +165,57 @@ const en: Dict = {
     operation: 'A {x} is in progress',
     goneUpstream: 'Upstream {x} is gone from the remote',
     noUpstream: '{n} commits on a branch with no upstream yet',
+  },
+  act: {
+    fetch: 'Fetch',
+    pull: 'Pull',
+    push: 'Push',
+    merge: 'Merge into {x}',
+    delete: 'Delete',
+    switchTo: 'Switch to',
+    newBranch: 'New branch',
+    newBranchHint: 'branch name, from {b}',
+    create: 'create',
+    stage: 'Stage',
+    unstage: 'Unstage',
+    stageAll: 'Stage all',
+    unstageAll: 'Unstage all',
+    stash: 'Stash',
+    pop: 'Pop stash',
+    commit: 'commit',
+    commitHint: 'Commit message',
+    confirm: 'Confirm',
+    cancel: 'Cancel',
+    running: 'Running git {x}…',
+    done: {
+      fetch: 'Fetched',
+      pull: 'Pulled',
+      push: 'Pushed {b}',
+      merge: 'Merged {b} into {x}',
+      switch: 'On {b} now',
+      create: 'Made {b} and switched to it',
+      delete: 'Deleted {b}',
+      stage: 'Staged {n}',
+      unstage: 'Unstaged {n}',
+      stash: 'Stashed the changes',
+      pop: 'Applied the stash',
+      commit: 'Committed',
+    },
+    failed: 'git {x} failed: {e}',
+    noUpstream: 'The branch has no upstream to pull from',
+    detached: 'No branch is checked out',
+    needClean: 'Commit or stash the changes first',
+    isCurrent: 'Switch to another branch first',
+    emptyMessage: 'Write a commit message first',
+    badName: 'Git does not take “{b}” as a branch name',
+    stale: 'The branch changed: look again',
+  },
+  ask: {
+    push: 'Push {n} commits of {b} to {x}?',
+    pushProtected: 'Push {b} straight to {x}? Work usually goes in a branch first.',
+    merge: 'Merge {b} into {x} (--no-ff) and stay on {x}?',
+    delete: 'Delete the branch {b}?',
+    pop: 'Apply the last stash and drop it?',
   },
 }
 
@@ -192,6 +279,57 @@ const ru: Dict = {
     goneUpstream: 'Upstream {x} удалён на сервере',
     noUpstream: 'Коммитов в ветке без upstream: {n}',
   },
+  act: {
+    fetch: 'Fetch',
+    pull: 'Pull',
+    push: 'Push',
+    merge: 'Смержить в {x}',
+    delete: 'Удалить',
+    switchTo: 'Перейти на',
+    newBranch: 'Новая ветка',
+    newBranchHint: 'имя ветки, от {b}',
+    create: 'создать',
+    stage: 'В индекс',
+    unstage: 'Из индекса',
+    stageAll: 'Всё в индекс',
+    unstageAll: 'Всё из индекса',
+    stash: 'Stash',
+    pop: 'Stash pop',
+    commit: 'коммит',
+    commitHint: 'Сообщение коммита',
+    confirm: 'Подтвердить',
+    cancel: 'Отмена',
+    running: 'Идёт git {x}…',
+    done: {
+      fetch: 'Fetch выполнен',
+      pull: 'Pull выполнен',
+      push: '{b} запушена',
+      merge: '{b} смержена в {x}',
+      switch: 'Теперь на {b}',
+      create: 'Ветка {b} создана, вы на ней',
+      delete: 'Ветка {b} удалена',
+      stage: 'В индекс: {n}',
+      unstage: 'Из индекса: {n}',
+      stash: 'Изменения убраны в stash',
+      pop: 'Stash применён',
+      commit: 'Закоммичено',
+    },
+    failed: 'git {x} не удался: {e}',
+    noUpstream: 'У ветки нет upstream, pull неоткуда',
+    detached: 'Не выбрана ни одна ветка',
+    needClean: 'Сначала закоммитьте или уберите в stash изменения',
+    isCurrent: 'Сначала перейдите на другую ветку',
+    emptyMessage: 'Сначала напишите сообщение коммита',
+    badName: 'Git не примет «{b}» как имя ветки',
+    stale: 'Ветка сменилась: посмотрите ещё раз',
+  },
+  ask: {
+    push: 'Запушить {n} коммит(ов) ветки {b} в {x}?',
+    pushProtected: 'Запушить {b} прямо в {x}? Обычно работа идёт в отдельной ветке.',
+    merge: 'Смержить {b} в {x} (--no-ff) и остаться на {x}?',
+    delete: 'Удалить ветку {b}?',
+    pop: 'Применить последний stash и удалить его?',
+  },
 }
 
 const uz: Dict = {
@@ -253,6 +391,57 @@ const uz: Dict = {
     operation: '{x} davom etmoqda',
     goneUpstream: 'Upstream {x} serverda oʻchirilgan',
     noUpstream: 'Upstreamsiz tarmoqdagi commitlar: {n}',
+  },
+  act: {
+    fetch: 'Fetch',
+    pull: 'Pull',
+    push: 'Push',
+    merge: '{x} ga birlashtirish',
+    delete: 'Oʻchirish',
+    switchTo: 'Oʻtish',
+    newBranch: 'Yangi tarmoq',
+    newBranchHint: 'tarmoq nomi, {b} dan',
+    create: 'yaratish',
+    stage: 'Indeksga',
+    unstage: 'Indeksdan',
+    stageAll: 'Hammasi indeksga',
+    unstageAll: 'Hammasi indeksdan',
+    stash: 'Stash',
+    pop: 'Stash pop',
+    commit: 'commit',
+    commitHint: 'Commit xabari',
+    confirm: 'Tasdiqlash',
+    cancel: 'Bekor qilish',
+    running: 'git {x} bajarilmoqda…',
+    done: {
+      fetch: 'Fetch bajarildi',
+      pull: 'Pull bajarildi',
+      push: '{b} push qilindi',
+      merge: '{b} {x} ga birlashtirildi',
+      switch: 'Endi {b} da',
+      create: '{b} tarmogʻi yaratildi, siz unda',
+      delete: '{b} tarmogʻi oʻchirildi',
+      stage: 'Indeksga: {n}',
+      unstage: 'Indeksdan: {n}',
+      stash: 'Oʻzgarishlar stashga olindi',
+      pop: 'Stash qoʻllandi',
+      commit: 'Commit qilindi',
+    },
+    failed: 'git {x} bajarilmadi: {e}',
+    noUpstream: 'Tarmoqda pull uchun upstream yoʻq',
+    detached: 'Hech qaysi tarmoq tanlanmagan',
+    needClean: 'Avval oʻzgarishlarni commit yoki stash qiling',
+    isCurrent: 'Avval boshqa tarmoqqa oʻting',
+    emptyMessage: 'Avval commit xabarini yozing',
+    badName: 'Git “{b}” ni tarmoq nomi sifatida qabul qilmaydi',
+    stale: 'Tarmoq oʻzgardi: yana qarang',
+  },
+  ask: {
+    push: '{b} tarmogʻining {n} ta commitini {x} ga push qilasizmi?',
+    pushProtected: '{b} ni toʻgʻridan-toʻgʻri {x} ga push qilasizmi? Odatda ish alohida tarmoqda boradi.',
+    merge: '{b} ni {x} ga (--no-ff) birlashtirib, {x} da qolasizmi?',
+    delete: '{b} tarmogʻini oʻchirasizmi?',
+    pop: 'Oxirgi stashni qoʻllab, oʻchirasizmi?',
   },
 }
 

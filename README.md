@@ -1,6 +1,7 @@
 # Claude Code mods
 
-A small marketplace of Claude Code mods. It has one plugin so far: **cost-stats**.
+A small marketplace of Claude Code mods. It has two plugins: **cost-stats** (the session's spend and stats) and
+[**git-status**](#git-status) (the project's git status).
 
 ## cost-stats
 
@@ -743,3 +744,75 @@ pack's marketplace added there, is written there too, by `claude plugin install 
 
 Everything else (this session's figures, the guild, actions, ranks, your title) belongs to the session and starts
 over in the next one.
+
+## git-status
+
+A side pane for Claude Code that keeps the project's git status in view while Claude works: the branch and its
+upstream, the changed files with their diffs a press away, the local branches and what is not pushed yet, and
+warnings when something needs a look, such as work going straight into `main`. The pane speaks English by default,
+and Russian or Uzbek at the press of a button.
+
+### Install git-status
+
+At the prompt of a Claude Code terminal session:
+
+```
+/plugin install git-status --marketplace ahrik/claude
+```
+
+or from a shell:
+
+```bash
+claude plugin install git-status --marketplace ahrik/claude
+```
+
+On an older Claude Code, add the marketplace first (`/plugin marketplace add ahrik/claude`), then install
+`git-status@my-claude-mods`. In the Claude desktop app: **+** next to the prompt box, **Plugins**, **Add plugin**.
+
+### `/git-status`
+
+- `/git-status` shows or hides the pane. Closing the pane with its own close mark hides it in later sessions too.
+- `/git-status refresh` reads git again now. The ↻ button at the pane's top does the same.
+- `/git-status lang en|ru|uz` switches the language, as the EN / RU / UZ control does.
+
+### When the pane reads git
+
+When the session starts; a moment after each call of Bash, Edit, Write, MultiEdit or NotebookEdit (a run of calls
+reads once); at the end of every turn; and every 20 seconds while the pane is wanted, for changes made outside the
+session. The pane only reads: it runs `git status`, `for-each-ref`, `log`, `rev-list`, `stash list` and `diff`,
+with optional locks off, and never changes the repository.
+
+### The pane, card by card
+
+**Warnings** shows up only when there is something to say, worst first:
+
+| | Warning | When |
+|---|---|---|
+| ⛔ | Work goes straight into `main` | You are on `main`, `master` or `develop` and have uncommitted changes or commits ahead of upstream |
+| ⛔ | Files in conflict | `git status` lists unmerged paths |
+| ⛔ | A merge / rebase / cherry-pick / revert / bisect is in progress | Git's marker for it is in the `.git` folder |
+| ⚠ | HEAD is detached | No branch is checked out |
+| ⚠ | The branch tracks `origin/main` | A feature branch's upstream is a protected branch, so a plain `git push` would go there |
+| ⚠ | Upstream is gone | The branch's upstream was deleted on the remote |
+| ⚠ | Commits to pull | The upstream has commits the branch does not |
+| ℹ | Uncommitted changes | The working tree is not clean |
+| ℹ | Commits on a branch with no upstream | The branch has commits but has never been pushed |
+
+**Branch**: the current branch in large type (or the detached commit), its upstream with ↑ commits to push and
+↓ commits to pull, the last commit, the main branch (the remote's default, else `main`, `master` or `develop`) and
+how many stashes there are.
+
+**Changes**: how many files are in each area (conflicts, staged, not staged, untracked), then the files themselves,
+each with git's one-letter code (M, A, D, R …). A press on a file opens its diff against `HEAD` under it (a new
+file's whole text), cut at 80 lines; a second press closes it. An open diff follows the file as it changes and closes
+when the file is clean again.
+
+**Branches**: the local branches, the current one first, then the most recently changed. Each shows ↑ / ↓ against its
+upstream (∅ when it has none) and, on the right, whether it is merged into the main branch or how many of its commits
+the main branch does not have yet. Under them, the commits of the current branch that are not pushed (with no
+upstream: not in the main branch).
+
+### What git-status keeps
+
+Only whether you want the pane shown and the language you picked, in the plugin's local storage in Claude Code.
+Everything else is read from git each time.

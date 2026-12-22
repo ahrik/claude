@@ -8,6 +8,7 @@ import { DICTS } from './i18n'
 import type { Dict } from './i18n'
 import type { GlyphName } from './look'
 import { STAR_WARS } from './star-wars'
+import { STEAMPUNK } from './steampunk'
 
 /**
  * The guild's theme: who its heroes are and how they speak. `fantasy` is the pane's own, the words
@@ -16,11 +17,11 @@ import { STAR_WARS } from './star-wars'
  * is kept in `$.store`.
  */
 
-export const THEMES = ['fantasy', 'starwars', 'cyberpunk'] as const satisfies readonly ThemeId[]
+export const THEMES = ['fantasy', 'starwars', 'cyberpunk', 'steampunk'] as const satisfies readonly ThemeId[]
 export const DEFAULT_THEME: ThemeId = 'fantasy'
 
 /** The glyph on the guild's tile in each theme, where the pane draws one; its emoji is the chapter's. */
-export const GUILD_GLYPH: Record<ThemeId, GlyphName> = { fantasy: 'shield', starwars: 'sparkles', cyberpunk: 'bolt' }
+export const GUILD_GLYPH: Record<ThemeId, GlyphName> = { fantasy: 'shield', starwars: 'sparkles', cyberpunk: 'bolt', steampunk: 'gear' }
 
 export const isTheme = (v: unknown): v is ThemeId => typeof v === 'string' && (THEMES as readonly string[]).includes(v)
 
@@ -65,6 +66,7 @@ const THEMED: Record<ThemeId, Record<Lang, Dict>> = {
   fantasy: DICTS,
   starwars: laid(STAR_WARS),
   cyberpunk: laid(CYBERPUNK),
+  steampunk: laid(STEAMPUNK),
 }
 
 // The words with a chapter's lines in, once built: the pane asks for them at every redraw.

@@ -359,9 +359,9 @@ const en: Dict = {
   order: { toggle: '⇅ Order', up: 'Move up', down: 'Move down', reset: 'Reset order', resetDone: 'The cards are back in their first order.' },
   theme: {
     label: '🎭 Theme',
-    names: { fantasy: 'Fantasy', starwars: 'Star Wars', cyberpunk: 'Cyberpunk' },
+    names: { fantasy: 'Fantasy', starwars: 'Star Wars', cyberpunk: 'Cyberpunk', steampunk: 'Steampunk' },
     set: 'Theme: {s}.',
-    usage: 'Usage: /spend theme fantasy|starwars|cyberpunk',
+    usage: 'Usage: /spend theme fantasy|starwars|cyberpunk|steampunk',
   },
   chapter: { nth: 'Chapter {n}', opened: '📖 Chapter {n}: {s}' },
   estimate: 'An estimate from list prices, not a bill.',
@@ -467,7 +467,7 @@ const en: Dict = {
     notifyOn: 'Alarm notifications on.',
     notifyOff: 'Alarm notifications off.',
     demo: 'A rehearsal of every alarm, about 30 seconds.',
-    usage: 'Usage: /spend [lang en|ru|uz | theme fantasy|starwars|cyberpunk | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
+    usage: 'Usage: /spend [lang en|ru|uz | theme fantasy|starwars|cyberpunk|steampunk | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
   },
   act: {
     compact: '🗜 Compact',
@@ -707,9 +707,9 @@ const ru: Dict = {
   order: { toggle: '⇅ Порядок', up: 'Выше', down: 'Ниже', reset: 'Сбросить порядок', resetDone: 'Карточки вернулись в исходный порядок.' },
   theme: {
     label: '🎭 Тема',
-    names: { fantasy: 'Фэнтези', starwars: 'Звёздные войны', cyberpunk: 'Киберпанк' },
+    names: { fantasy: 'Фэнтези', starwars: 'Звёздные войны', cyberpunk: 'Киберпанк', steampunk: 'Стимпанк' },
     set: 'Тема: {s}.',
-    usage: 'Использование: /spend theme fantasy|starwars|cyberpunk',
+    usage: 'Использование: /spend theme fantasy|starwars|cyberpunk|steampunk',
   },
   chapter: { nth: 'Глава {n}', opened: '📖 Глава {n}: {s}' },
   estimate: 'Оценка по прайсу, не счёт.',
@@ -815,7 +815,7 @@ const ru: Dict = {
     notifyOn: 'Уведомления о тревогах включены.',
     notifyOff: 'Уведомления о тревогах выключены.',
     demo: 'Репетиция всех тревог, около 30 секунд.',
-    usage: 'Использование: /spend [lang en|ru|uz | theme fantasy|starwars|cyberpunk | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
+    usage: 'Использование: /spend [lang en|ru|uz | theme fantasy|starwars|cyberpunk|steampunk | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
   },
   act: {
     compact: '🗜 Сжать',
@@ -1056,9 +1056,9 @@ const uz: Dict = {
   order: { toggle: '⇅ Tartib', up: 'Yuqoriga', down: 'Pastga', reset: 'Tartibni tiklash', resetDone: 'Kartalar dastlabki tartibiga qaytdi.' },
   theme: {
     label: '🎭 Mavzu',
-    names: { fantasy: 'Fentezi', starwars: 'Yulduzli urushlar', cyberpunk: 'Kiberpank' },
+    names: { fantasy: 'Fentezi', starwars: 'Yulduzli urushlar', cyberpunk: 'Kiberpank', steampunk: 'Stimpank' },
     set: 'Mavzu: {s}.',
-    usage: 'Foydalanish: /spend theme fantasy|starwars|cyberpunk',
+    usage: 'Foydalanish: /spend theme fantasy|starwars|cyberpunk|steampunk',
   },
   chapter: { nth: '{n}-bob', opened: '📖 {n}-bob: {s}' },
   estimate: 'Narxlar boʻyicha taxmin, hisob emas.',
@@ -1164,7 +1164,7 @@ const uz: Dict = {
     notifyOn: 'Xavf bildirishnomalari yoqildi.',
     notifyOff: 'Xavf bildirishnomalari oʻchirildi.',
     demo: 'Barcha xavflarning mashqi, taxminan 30 soniya.',
-    usage: 'Foydalanish: /spend [lang en|ru|uz | theme fantasy|starwars|cyberpunk | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
+    usage: 'Foydalanish: /spend [lang en|ru|uz | theme fantasy|starwars|cyberpunk|steampunk | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
   },
   act: {
     compact: '🗜 Siqish',

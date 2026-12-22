@@ -350,7 +350,7 @@ async function togglePane($: EngineInterface) {
 // ---------- the language, kept across sessions ----------
 
 const registerCommand = ($: EngineInterface, d: Dict) =>
-  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | theme fantasy|starwars|cyberpunk | sound|mascot|notify on|off | tips reset | order reset | demo]' }).catch(() => undefined)
+  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | theme fantasy|starwars|cyberpunk|steampunk | sound|mascot|notify on|off | tips reset | order reset | demo]' }).catch(() => undefined)
 
 /** Speaks `to` from now on, in this session and the next ones: the pane, its title, the band, `/spend`. */
 async function setLang($: EngineInterface, to: Lang) {

@@ -9,12 +9,15 @@ import { CYBERPUNK } from '../hooks/cyberpunk'
 import { CYBERPUNK_ART, CYBERPUNK_EMOJI } from '../hooks/cyberpunk-art'
 import { STAR_WARS } from '../hooks/star-wars'
 import { STAR_WARS_ART, STAR_WARS_EMOJI } from '../hooks/star-wars-art'
+import { STEAMPUNK } from '../hooks/steampunk'
+import { STEAMPUNK_ART, STEAMPUNK_EMOJI } from '../hooks/steampunk-art'
 import { asTheme, THEMES, wordsOf } from '../hooks/theme'
 import { kept } from './open'
 
 const LAID = [
   { id: 'starwars', words: STAR_WARS, art: STAR_WARS_ART, emoji: STAR_WARS_EMOJI },
   { id: 'cyberpunk', words: CYBERPUNK, art: CYBERPUNK_ART, emoji: CYBERPUNK_EMOJI },
+  { id: 'steampunk', words: STEAMPUNK, art: STEAMPUNK_ART, emoji: STEAMPUNK_EMOJI },
 ] as const
 
 type On = Parameters<TestBody>[1]
@@ -67,6 +70,10 @@ for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const)
     expect(store.theme).toBe('cyberpunk')
     expect((await ui.find({ type: 'Text', text: /SYNDICATE/ }))?.text).toContain('SYNDICATE')
     expect((await ui.find({ type: 'Text', text: /rookie/ }))?.text).toContain('rookie')
+    await ui.press({ key: 'theme-steampunk' })
+    expect(store.theme).toBe('steampunk')
+    expect((await ui.find({ type: 'Text', text: /MANUFACTORY/ }))?.text).toContain('MANUFACTORY')
+    expect((await ui.find({ type: 'Text', text: /apprentice/ }))?.text).toContain('apprentice')
     await ui.press({ key: 'theme-fantasy' })
     expect(store.theme).toBe('fantasy')
     expect((await ui.find({ type: 'Text', text: /GUILD/ }))?.text).toContain('GUILD')
@@ -102,6 +109,8 @@ test('/spend theme switches the theme; anything else there shows how to use it',
   expect(store.theme).toBe('starwars')
   expect(await spend('theme cyberpunk')).toBe('Theme: Cyberpunk.')
   expect(store.theme).toBe('cyberpunk')
+  expect(await spend('theme steampunk')).toBe('Theme: Steampunk.')
+  expect(store.theme).toBe('steampunk')
   await spend('theme starwars')
   expect(await spend('theme')).toBe(DICTS.en.theme.usage)
   expect(await spend('theme disco')).toBe(DICTS.en.theme.usage)
@@ -123,12 +132,13 @@ test('a theme says hello as it is picked, and the alarms sound in it; silent whi
   await spend('theme starwars')
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'theme-cyberpunk' })
+  await ui.press({ key: 'theme-steampunk' })
   await ui.unmount()
-  expect(store.theme).toBe('cyberpunk')
-  expect(sounds).toEqual(['fantasy', 'starwars', 'cyberpunk'].map(t => `sounds/${t}/hello.wav`))
+  expect(store.theme).toBe('steampunk')
+  expect(sounds).toEqual(['fantasy', 'starwars', 'cyberpunk', 'steampunk'].map(t => `sounds/${t}/hello.wav`))
   const context = { tokens: 170_000, window: 200_000, percent: 85 }
   await $.session.measure({ context, rateLimits: [], cost: { usd: 0 }, changed: ['context'] })
-  expect(sounds.at(-1)).toBe('sounds/cyberpunk/warn.wav')
+  expect(sounds.at(-1)).toBe('sounds/steampunk/warn.wav')
 })
 
 test('sound left on from a session before starts the next one in silence', async ($, on) => {

@@ -26,6 +26,7 @@ const SIGNS: Record<ThemeId, readonly string[]> = {
   fantasy: ['🛡', '🏰', '🤴', '🔮', '🐲'],
   starwars: ['🌌', '🪐', '🚀', '🏛', '🌟'],
   cyberpunk: ['🌃', '📡', '🏙', '🧠', '👑'],
+  steampunk: ['🔧', '🏭', '🎈', '🔭', '🕰'],
 }
 
 /** A chapter's name, and what it adds to the lines of `Dict.wait` and `Dict.think`; the first adds none. */
@@ -105,6 +106,29 @@ export const CHAPTERS: Record<ThemeId, Record<Lang, readonly Words[]>> = {
       later('Shahar bizniki', 'Barcha ekranlar soʻzingizni kutmoqda, {t}', 'Shahar uxlamaydi, {t}. Men ham', '👑 butun shahardan birdan soʻramoqda…'),
     ],
   },
+  steampunk: {
+    en: [
+      first('A workshop in the attic'),
+      later('A factory of our own', 'The chimneys are smoking, {t}', 'Every machine is running, {t}', '🏭 walking the workshop floor…'),
+      later('The airship', 'We are above the clouds, {t}', 'The wind is fair, {t}. Your heading?', '🎈 checking the wind and the ballast…'),
+      later('The Academy of Sciences', 'The academy is listening, {t}', 'The professors have laid down their chalk, {t}', '🔭 arguing with the professors…'),
+      later('The clockwork city', 'The whole city ticks in time with you, {t}', 'The great clock awaits your word, {t}', '🕰 listening to the great clock…'),
+    ],
+    ru: [
+      first('Мастерская на чердаке'),
+      later('Своя фабрика', 'Трубы дымят, {t}', 'Все станки на ходу, {t}', '🏭 обходит цех…'),
+      later('Дирижабль', 'Мы над облаками, {t}', 'Ветер попутный, {t}. Какой курс?', '🎈 проверяет ветер и балласт…'),
+      later('Академия наук', 'Академия слушает вас, {t}', 'Профессора отложили мел, {t}', '🔭 спорит с профессорами…'),
+      later('Заводной город', 'Весь город тикает с вами в такт, {t}', 'Главные часы ждут вашего слова, {t}', '🕰 слушает главные часы…'),
+    ],
+    uz: [
+      first('Chordoqdagi ustaxona'),
+      later('Oʻz fabrikamiz', 'Moʻrilar tutamoqda, {t}', 'Barcha dastgohlar ishlayapti, {t}', '🏭 sexni aylanmoqda…'),
+      later('Dirijabl', 'Bulutlar ustidamiz, {t}', 'Shamol yoʻldosh, {t}. Qayoqqa?', '🎈 shamol va ballastni tekshirmoqda…'),
+      later('Fanlar akademiyasi', 'Akademiya sizni tinglamoqda, {t}', 'Professorlar boʻrni qoʻydi, {t}', '🔭 professorlar bilan bahslashmoqda…'),
+      later('Mexanik shahar', 'Butun shahar siz bilan bir maromda chiqillamoqda, {t}', 'Bosh soat soʻzingizni kutmoqda, {t}', '🕰 bosh soatni tinglamoqda…'),
+    ],
+  },
 }
 
 export type Chapter = { name: string; sign: string }
@@ -117,7 +141,7 @@ export const chapterOf = (theme: ThemeId, lang: Lang, chapter: number): Chapter 
 
 // ---------- the experience, kept in $.store ----------
 
-const none = (): ThemeXp => ({ fantasy: 0, starwars: 0, cyberpunk: 0 })
+const none = (): ThemeXp => ({ fantasy: 0, starwars: 0, cyberpunk: 0, steampunk: 0 })
 
 const themeXp = atom({ plugin: 'cost-stats', key: 'themeXp' } as const, none(), { shape: 'theme-xp-1' })
 
@@ -127,7 +151,7 @@ const XP_KEY = 'themeXp'
 export const asXp = (v: unknown): ThemeXp => {
   const kept = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
   const count = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? Math.floor(x) : 0)
-  return { fantasy: count(kept.fantasy), starwars: count(kept.starwars), cyberpunk: count(kept.cyberpunk) }
+  return { fantasy: count(kept.fantasy), starwars: count(kept.starwars), cyberpunk: count(kept.cyberpunk), steampunk: count(kept.steampunk) }
 }
 
 export async function loadXp($: EngineInterface) {

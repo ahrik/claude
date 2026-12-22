@@ -62,7 +62,7 @@ test('a chapter opens at its threshold and not a point before', () => {
 })
 
 test('what the store holds is read as counts; anything else is none', () => {
-  const none = { fantasy: 0, starwars: 0, cyberpunk: 0 }
+  const none = { fantasy: 0, starwars: 0, cyberpunk: 0, steampunk: 0 }
   for (const bad of [undefined, null, 'x', 7, [], { fantasy: 'many', starwars: -3, cyberpunk: NaN }]) expect(asXp(bad)).toEqual(none)
   expect(asXp({ fantasy: 12.7, disco: 5 })).toEqual({ ...none, fantasy: 12 })
 })
@@ -112,7 +112,7 @@ test('the theme worn earns a point a tool and five a turn of the main loop, none
   for (let i = 0; i < 20; i++) calls.push($.tool.call({ tool: 'Bash', command: 'ls' }))
   await Promise.all(calls)
   await settle()
-  expect(xpOf(store)).toEqual({ fantasy: 20, starwars: 0, cyberpunk: 0 })
+  expect(xpOf(store)).toEqual({ fantasy: 20, starwars: 0, cyberpunk: 0, steampunk: 0 })
   await $.turn.complete(turn)
   await settle()
   expect(xpOf(store).fantasy).toBe(25)
@@ -121,7 +121,7 @@ test('the theme worn earns a point a tool and five a turn of the main loop, none
   await $.command.run({ command: 'spend', args: 'theme cyberpunk', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
   await $.tool.call({ tool: 'Bash', command: 'ls' })
   await settle()
-  expect(xpOf(store)).toEqual({ fantasy: 25, starwars: 0, cyberpunk: 1 })
+  expect(xpOf(store)).toEqual({ fantasy: 25, starwars: 0, cyberpunk: 1, steampunk: 0 })
 })
 
 test('a new chapter is cheered once, and the pane moves into it', async ($, on) => {
@@ -145,7 +145,7 @@ test('a new chapter is cheered once, and the pane moves into it', async ($, on) 
   await ui.press({ key: 'theme-fantasy' })
   expect((await ui.find({ type: 'Text', text: /Chapter 3/ }))?.text).toContain('The royal court')
   expect(said().length).toBe(1)
-  expect(xpOf(store)).toEqual({ fantasy: 600, starwars: 0, cyberpunk: 102 })
+  expect(xpOf(store)).toEqual({ fantasy: 600, starwars: 0, cyberpunk: 102, steampunk: 0 })
   await ui.unmount()
 })
 

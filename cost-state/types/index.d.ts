@@ -1,6 +1,9 @@
 /** The language the pane speaks: English by default, or Russian, or Uzbek (Latin script). */
 export type Lang = 'en' | 'ru' | 'uz'
 
+/** The guild's theme: its own fantasy, or Star Wars. */
+export type ThemeId = 'fantasy' | 'starwars'
+
 export type Totals = {
   usd: number
   turns: number
@@ -299,6 +302,6 @@ export type TipsState = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; order: Shaped<CardOrder>; catalog: Shaped<Catalog>; tips: Shaped<TipsState>; finder: Shaped<Finder>; curated: Shaped<Curated>; plan: Shaped<PlanLimits> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; theme: ThemeId; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; order: Shaped<CardOrder>; catalog: Shaped<Catalog>; tips: Shaped<TipsState>; finder: Shaped<Finder>; curated: Shaped<Curated>; plan: Shaped<PlanLimits> }
   }
 }

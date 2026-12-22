@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { AgentInfo, EngineInterface, RenderInput } from 'claude-code'
 
-import type { Crew, Hero, HeroStatus } from '../types'
+import type { Crew, Hero, HeroStatus, ThemeId } from '../types'
 import { addFx, playing, readAlerts } from './alerts'
 import { confettiSvg, fallSvg, levelUpFx, withFx } from './fx'
 import { fill, say, VERB } from './i18n'
@@ -106,14 +106,14 @@ const describe = (e: Record<string, unknown>) => {
     case 'Glob':
       return `🗂 ${str('pattern')}`
     case 'WebSearch':
-      return `🦅 ${VERB.raven}: ${str('query')}`
+      return `${VERB.raven}: ${str('query')}`
     case 'WebFetch':
       return `🌐 ${str('url')}`
     case 'Agent':
     case 'Task':
-      return `📯 ${VERB.hire}: ${str('description')}`
+      return `${VERB.hire}: ${str('description')}`
     case START_SESSION:
-      return str('title') ? `📜 ${VERB.sendEnvoy}: ${str('title')}` : `📜 ${VERB.sendEnvoy}`
+      return str('title') ? `${VERB.sendEnvoy}: ${str('title')}` : `${VERB.sendEnvoy}`
     default:
       return `🛠 ${tool.replace(/^mcp__[^_]+(?:_[^_]+)*?__/, '')}`
   }
@@ -339,23 +339,25 @@ export async function crewTurnDone($: EngineInterface, agentId?: string) {
 }
 
 /** A hero's sprite, or its fall, with a level-up laid over it while one plays. */
-const spriteOf = (hero: Hero, isMain: boolean, isFalling: boolean, isLevelUp: boolean) => {
+const spriteOf = (hero: Hero, isMain: boolean, isFalling: boolean, isLevelUp: boolean, theme: ThemeId) => {
   const tier = rankIndex(hero.actions)
-  if (isFalling) return fallSvg(hero.type, isMain, tier)
-  const sprite = spriteSvg(hero.type, hero.status, isMain, tier)
+  if (isFalling) return fallSvg(hero.type, isMain, tier, theme)
+  const sprite = spriteSvg(hero.type, hero.status, isMain, tier, theme)
   return isLevelUp ? withFx(sprite, levelUpFx()) : sprite
 }
 
 /**
  * The crew section drawn at the bottom of the cost pane: a header, then each hero in a gap
  * and two rows, and the rows it takes. Off the terminal each hero is a pixel sprite in motion
- * beside its rows; the terminal shows its emoji and a little race track. Its words are `d`'s.
+ * beside its rows; the terminal shows its emoji and a little race track. Its words are `d`'s,
+ * its sprites and emoji `theme`'s.
  * `maxRows`, when given, caps the heroes shown so the section and its frame fit in it.
  */
 export async function renderCrew(
   $: EngineInterface,
   e: RenderInput,
   d: Dict,
+  theme: ThemeId,
   cols: number,
   isWorkingNow: boolean,
   maxRows?: number,
@@ -387,6 +389,7 @@ export async function renderCrew(
   const done = c.agents.filter(hero => hero.status === 'completed').length
   const laneW = Math.max(6, Math.min(14, Math.floor(cols / 3)))
   const hpW = Math.max(4, Math.min(8, Math.floor(cols / 6)))
+  const sign = theme === 'starwars' ? '🌌' : '🛡'
   const withSprites = !isTerminal && Svg !== undefined
 
   // Every hero is one gap and two one-line rows, so the section's height is known before drawing.
@@ -405,7 +408,7 @@ export async function renderCrew(
       {withSprites ? (
         <Box flexDirection="row" justifyContent="space-between">
           <Box flexDirection="row" gap={1} alignItems="center">
-            <Tile icon="🛡" tint="purple" glyph="shield" />
+            <Tile icon={sign} tint="purple" glyph={theme === 'starwars' ? 'sparkles' : 'shield'} />
             <Text weight="semibold">{d.guild}</Text>
           </Box>
           <Box flexDirection="row" gap={1} flexShrink={0}>
@@ -424,7 +427,7 @@ export async function renderCrew(
       ) : (
         <Box flexDirection="row" justifyContent="space-between">
           <Text weight="bold" color="claude">
-            🛡 {d.guild}
+            {sign} {d.guild}
           </Text>
           <Box flexDirection="row" gap={1} flexShrink={0}>
             {inPlay > 0 && <Text color="claude">⚔ {fill(d.onQuest, inPlay)}</Text>}
@@ -457,7 +460,7 @@ export async function renderCrew(
               {/* Five columns and two rows hold a 30 px sprite on every desktop type size. */}
               <Box flexShrink={0} width={5} height={2} justifyContent="center" alignItems="center">
                 <Svg
-                  source={spriteOf(hero, isMain, isFalling, isLevelUp)}
+                  source={spriteOf(hero, isMain, isFalling, isLevelUp, theme)}
                   alt={`${name}, ${rankName}: ${d.statusWord[hero.status]}`}
                   width={30}
                   height={30}
@@ -515,7 +518,7 @@ export async function renderCrew(
               <Box flexDirection="row" gap={1} flexShrink={1}>
                 <Box flexShrink={1}>
                   <Text bold={isOn} dimColor={!isOn && !isMain} wrap="truncate-end">
-                    {emojiOf(hero.type)} {name}
+                    {emojiOf(hero.type, theme)} {name}
                   </Text>
                 </Box>
                 <Box flexShrink={4}>

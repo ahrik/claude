@@ -1,4 +1,4 @@
-import type { Level } from '../types'
+import type { Level, ThemeId } from '../types'
 import { spriteSvg } from './sprites'
 
 /**
@@ -545,8 +545,8 @@ const GHOST = ['.www.', 'wkwkw', 'wwwww', 'wwwww', 'wwwww', 'w.w.w']
  * A hero's fall: its sprite tips over, and a little ghost rises out of it and floats away.
  * Takes the type and rank as `spriteSvg` does; about 2 s, then the sprite lies still.
  */
-export function fallSvg(type: string, isMain: boolean, tier = 0) {
-  const sprite = innerOf(spriteSvg(type, 'failed', isMain, tier))
+export function fallSvg(type: string, isMain: boolean, tier = 0, theme: ThemeId = 'fantasy') {
+  const sprite = innerOf(spriteSvg(type, 'failed', isMain, tier, theme))
   const tip =
     `<animateTransform attributeName="transform" type="rotate" values="0 9 18;80 9 18" dur="0.55s" ` +
     `calcMode="spline" keySplines="0.5 0 1 1" fill="freeze"/>`

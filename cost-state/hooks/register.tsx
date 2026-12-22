@@ -14,6 +14,7 @@ import { APPLE, levelTone, ringSvg, SURFACE } from './look'
 import type { Level } from './fx'
 import { moodOf, MASCOT_H, MASCOT_W } from './mascot-art'
 import { asLang, DEFAULT_LANG, DICTS, isLang, LANG_KEY, LANGS } from './i18n'
+import { isTheme, loadTheme, readTheme, setTheme, THEMES, wordsOf } from './theme'
 import { GROUPS, isGroupOpen, loadCatalog, readCatalog, runSkill, setSkillOn, toggleGroup } from './skills'
 import { findForProject, installPick, readFinder, reloadPlugins } from './finder'
 import { hereOf, installPack, isInstalled, loadHere, MORE, ratingText, readCurated, reloadPacks, repoUrl, sortedPacks, STARS_AS_OF, usesOf } from './curated'
@@ -64,9 +65,9 @@ const stats = atom({ plugin: 'cost-stats', key: 'stats' } as const, initial, {
 // The language the pane speaks; read from $.store when the session starts, set by the control.
 const lang = atom({ plugin: 'cost-stats', key: 'lang' } as const, DEFAULT_LANG)
 
-/** The words of the pane's language now. */
+/** The words of the pane's language now, as the guild's theme says them. */
 async function dictNow($: EngineInterface) {
-  return DICTS[asLang(await read($, lang).catch(() => DEFAULT_LANG))]
+  return wordsOf(asLang(await read($, lang).catch(() => DEFAULT_LANG)), await readTheme($))
 }
 
 // ---------- formatting ----------
@@ -314,7 +315,7 @@ async function togglePane($: EngineInterface) {
 // ---------- the language, kept across sessions ----------
 
 const registerCommand = ($: EngineInterface, d: Dict) =>
-  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | sound|mascot|notify on|off | tips reset | order reset | demo]' }).catch(() => undefined)
+  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | theme fantasy|starwars | sound|mascot|notify on|off | tips reset | order reset | demo]' }).catch(() => undefined)
 
 /** Speaks `to` from now on, in this session and the next ones: the pane, its title, the band, `/spend`. */
 async function setLang($: EngineInterface, to: Lang) {
@@ -356,6 +357,7 @@ export const register: Register = on => {
     const d = DICTS[spoken]
     const wanted = (await $.store.get('isPaneWanted').catch(() => undefined)) !== false
     await update($, isPaneWanted, () => wanted)
+    await loadTheme($).catch(() => undefined)
     await loadPrefs($).catch(() => undefined)
     await loadFolded($).catch(() => undefined)
     await loadOrder($).catch(() => undefined)
@@ -386,7 +388,7 @@ export const register: Register = on => {
     return ran
   })
 
-  // `/spend` shows or hides the pane; `/spend lang ru` switches its language.
+  // `/spend` shows or hides the pane; `/spend lang ru` switches its language, `/spend theme starwars` the guild's theme.
   on('command.run', { command: 'spend' }, async ($, e) => {
     const [word, arg] = e.args.trim().toLowerCase().split(/\s+/)
     if (word === 'lang') {
@@ -395,6 +397,11 @@ export const register: Register = on => {
       return { text: DICTS[arg].langSet }
     }
     const d = await dictNow($)
+    if (word === 'theme') {
+      if (!isTheme(arg)) return { text: d.theme.usage }
+      await setTheme($, arg)
+      return { text: d.theme.set.replace('{s}', d.theme.names[arg]) }
+    }
     const SWITCH = { sound: 'isSoundOn', mascot: 'isMascotOn', notify: 'isNotifyOn' } as const
     if (word === 'sound' || word === 'mascot' || word === 'notify') {
       if (arg !== 'on' && arg !== 'off') return { text: d.fx.usage }
@@ -576,7 +583,7 @@ export const register: Register = on => {
     const mood = moodOf({ isWorking: room.isWorking === true, level: a.ctx, isCheering })
     return (
       <Box position="absolute" anchor="above" right={1} width={MASCOT_W} height={MASCOT_H / 2}>
-        <Client key="mascot" module="./mascot.tsx" props={{ mood, level: a.ctx }} width={MASCOT_W} height={MASCOT_H / 2} />
+        <Client key="mascot" module="./mascot.tsx" props={{ mood, level: a.ctx, theme: await readTheme($) }} width={MASCOT_W} height={MASCOT_H / 2} />
       </Box>
     )
   }).catch(($, e, next) => next(e))
@@ -607,7 +614,8 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const now = await $.clock.now().catch(() => s.now)
   const isDrawn = !isTerminal && Svg !== undefined
   const spoken = asLang(await read($, lang))
-  const d = DICTS[spoken]
+  const theme = await readTheme($)
+  const d = wordsOf(spoken, theme)
   const u = d.unit
   const cols = Math.max(20, (e.props as { bodyColumns?: number }).bodyColumns ?? e.viewport?.columns ?? 32)
   const placement = (e.props as { placement?: string }).placement
@@ -620,7 +628,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const bodyRows = scroll?.bodyRows ?? 0
   const isPinned = layout !== 'flow' && bodyRows > 0
   // A pinned crew keeps to half the pane at most, so the stats keep room to show.
-  const crew = await renderCrew($, e, d, cols, false, isPinned ? Math.floor(bodyRows / 2) : undefined)
+  const crew = await renderCrew($, e, d, theme, cols, false, isPinned ? Math.floor(bodyRows / 2) : undefined)
   const skills = Object.entries(await read($, skillsUsed)).sort((a, b) => b[1].n - a[1].n)
   const topSkill = skills[0]
   const topTools = Object.entries(s.tools)
@@ -897,6 +905,29 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           <Text dimColor>{d.order.reset}</Text>
         </Button>
       ) : null}
+    </Box>
+  )
+
+  // The guild's theme: the one worn now stands out, the others are a press away.
+  const themeRow = (
+    <Box flexDirection="row" gap={isTerminal ? 2 : 1} flexWrap="wrap" alignItems="center">
+      <Text dimColor>{d.theme.label}</Text>
+      <Box flexDirection="row" gap={isTerminal ? 2 : 0} {...(isTerminal ? {} : ({ borderStyle: 'round', borderColor: SURFACE.segment, backgroundColor: SURFACE.segment } as const))}>
+        {THEMES.map(t => (
+          <Box paddingX={isTerminal ? 0 : 1} backgroundColor={!isTerminal && t === theme ? SURFACE.selected : undefined}>
+            <Button key={`theme-${t}`} label={`${d.theme.label}: ${d.theme.names[t]}`} plain onPress={() => void setTheme($, t).catch(() => undefined)}>
+              <Text
+                color={isTerminal && t === theme ? 'claude' : undefined}
+                weight={t === theme ? (isTerminal ? 'bold' : 'semibold') : 'regular'}
+                dimColor={t !== theme}
+                size={isTerminal ? undefined : 'footnote'}
+              >
+                {d.theme.names[t]}
+              </Text>
+            </Button>
+          </Box>
+        ))}
+      </Box>
     </Box>
   )
 
@@ -1469,6 +1500,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       {shownCards.map(id => cards[id])}
 
       {switchesRow}
+      {themeRow}
 
       <Box flexDirection="row" justifyContent={isTerminal ? 'flex-start' : 'center'}>
         <Text dimColor size="caption">

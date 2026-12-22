@@ -1,6 +1,6 @@
 import type { ClientModule } from 'claude-code'
 
-import type { Level } from '../types'
+import type { Level, ThemeId } from '../types'
 import { halfBlocks, MASCOT_H, mascotFrames } from './mascot-art'
 import type { Mood } from './mascot-art'
 
@@ -11,7 +11,7 @@ import type { Mood } from './mascot-art'
  * smallest text size, so it stays small in the apps; the terminal has one size.
  */
 
-export type MascotProps = { mood: Mood; level: Level }
+export type MascotProps = { mood: Mood; level: Level; theme: ThemeId }
 
 type State = { tick: number }
 
@@ -30,7 +30,7 @@ const Mascot: ClientModule<MascotProps, State> = (props, surface) => {
     })
     surface.setState({ tick })
   }
-  const anim = mascotFrames(props.mood, props.level)
+  const anim = mascotFrames(props.mood, props.level, props.theme)
   const at = surface.isMotionReduced ? 0 : Math.floor(((surface.state?.tick ?? 0) * STEP_MS) / anim.ms) % anim.frames.length
   const rows = halfBlocks(anim.frames[at] ?? anim.frames[0] ?? [], anim.palette)
   return (

@@ -1,4 +1,4 @@
-import type { CuratedFreq, CuratedId, HeroStatus, Lang, TipId } from '../types'
+import type { CuratedFreq, CuratedId, HeroStatus, Lang, ThemeId, TipId } from '../types'
 
 /**
  * Every word the pane, the band and `/spend` show, in each language the pane speaks. English
@@ -121,6 +121,8 @@ export type Dict = {
   fold: { collapse: string; expand: string }
   /** "⇅ Order" under the cards: ↑ ↓ on their titles while it is on. `up` / `down` before a card's title. */
   order: { toggle: string; up: string; down: string; reset: string; resetDone: string }
+  /** The guild's theme: the control's word, each theme's name, `/spend theme`'s answers; `{s}` a theme's name. */
+  theme: { label: string; names: Record<ThemeId, string>; set: string; usage: string }
   estimate: string
   unknownPrice: string
 
@@ -129,7 +131,7 @@ export type Dict = {
   onQuest: string
   reserve: string
   envoy: string
-  /** What a tool call is about, before its argument. */
+  /** What a tool call is about, before its argument: its emoji and its words. */
   raven: string
   hire: string
   sendEnvoy: string
@@ -353,6 +355,12 @@ const en: Dict = {
   },
   fold: { collapse: 'Collapse', expand: 'Expand' },
   order: { toggle: '⇅ Order', up: 'Move up', down: 'Move down', reset: 'Reset order', resetDone: 'The cards are back in their first order.' },
+  theme: {
+    label: '🎭 Theme',
+    names: { fantasy: 'Fantasy', starwars: 'Star Wars' },
+    set: 'Theme: {s}.',
+    usage: 'Usage: /spend theme fantasy|starwars',
+  },
   estimate: 'An estimate from list prices, not a bill.',
   unknownPrice: ' One model has no known price.',
 
@@ -360,9 +368,9 @@ const en: Dict = {
   onQuest: '{n} on a quest',
   reserve: '+{n} in reserve',
   envoy: 'envoy',
-  raven: 'sends a raven',
-  hire: 'hires for the guild',
-  sendEnvoy: 'sends an envoy',
+  raven: '🦅 sends a raven',
+  hire: '📯 hires for the guild',
+  sendEnvoy: '📜 sends an envoy',
   statusWord: {
     pending: 'at the start',
     running: 'at work',
@@ -456,7 +464,7 @@ const en: Dict = {
     notifyOn: 'Alarm notifications on.',
     notifyOff: 'Alarm notifications off.',
     demo: 'A rehearsal of every alarm, about 30 seconds.',
-    usage: 'Usage: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
+    usage: 'Usage: /spend [lang en|ru|uz | theme fantasy|starwars | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
   },
   act: {
     compact: '🗜 Compact',
@@ -694,6 +702,12 @@ const ru: Dict = {
   },
   fold: { collapse: 'Свернуть', expand: 'Развернуть' },
   order: { toggle: '⇅ Порядок', up: 'Выше', down: 'Ниже', reset: 'Сбросить порядок', resetDone: 'Карточки вернулись в исходный порядок.' },
+  theme: {
+    label: '🎭 Тема',
+    names: { fantasy: 'Фэнтези', starwars: 'Звёздные войны' },
+    set: 'Тема: {s}.',
+    usage: 'Использование: /spend theme fantasy|starwars',
+  },
   estimate: 'Оценка по прайсу, не счёт.',
   unknownPrice: ' Есть модель без цены.',
 
@@ -701,9 +715,9 @@ const ru: Dict = {
   onQuest: '{n} на задании',
   reserve: '+{n} в резерве',
   envoy: 'гонец',
-  raven: 'шлёт ворона',
-  hire: 'нанимает в гильдию',
-  sendEnvoy: 'отправляет гонца',
+  raven: '🦅 шлёт ворона',
+  hire: '📯 нанимает в гильдию',
+  sendEnvoy: '📜 отправляет гонца',
   statusWord: {
     pending: 'на старте',
     running: 'в деле',
@@ -797,7 +811,7 @@ const ru: Dict = {
     notifyOn: 'Уведомления о тревогах включены.',
     notifyOff: 'Уведомления о тревогах выключены.',
     demo: 'Репетиция всех тревог, около 30 секунд.',
-    usage: 'Использование: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
+    usage: 'Использование: /spend [lang en|ru|uz | theme fantasy|starwars | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
   },
   act: {
     compact: '🗜 Сжать',
@@ -1036,6 +1050,12 @@ const uz: Dict = {
   },
   fold: { collapse: 'Yigʻish', expand: 'Yoyish' },
   order: { toggle: '⇅ Tartib', up: 'Yuqoriga', down: 'Pastga', reset: 'Tartibni tiklash', resetDone: 'Kartalar dastlabki tartibiga qaytdi.' },
+  theme: {
+    label: '🎭 Mavzu',
+    names: { fantasy: 'Fentezi', starwars: 'Yulduzli urushlar' },
+    set: 'Mavzu: {s}.',
+    usage: 'Foydalanish: /spend theme fantasy|starwars',
+  },
   estimate: 'Narxlar boʻyicha taxmin, hisob emas.',
   unknownPrice: ' Narxi nomaʼlum model bor.',
 
@@ -1043,9 +1063,9 @@ const uz: Dict = {
   onQuest: '{n} topshiriqda',
   reserve: '+{n} zaxirada',
   envoy: 'chopar',
-  raven: 'qargʻa uchirmoqda',
-  hire: 'gildiyaga yollamoqda',
-  sendEnvoy: 'chopar joʻnatmoqda',
+  raven: '🦅 qargʻa uchirmoqda',
+  hire: '📯 gildiyaga yollamoqda',
+  sendEnvoy: '📜 chopar joʻnatmoqda',
   statusWord: {
     pending: 'startda',
     running: 'ishda',
@@ -1139,7 +1159,7 @@ const uz: Dict = {
     notifyOn: 'Xavf bildirishnomalari yoqildi.',
     notifyOff: 'Xavf bildirishnomalari oʻchirildi.',
     demo: 'Barcha xavflarning mashqi, taxminan 30 soniya.',
-    usage: 'Foydalanish: /spend [lang en|ru|uz | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
+    usage: 'Foydalanish: /spend [lang en|ru|uz | theme fantasy|starwars | sound on|off | mascot on|off | notify on|off | tips reset | order reset | demo]',
   },
   act: {
     compact: '🗜 Siqish',

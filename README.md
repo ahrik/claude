@@ -11,7 +11,8 @@ you have spent over all sessions. At the bottom of the pane lives the **guild**:
 (subagents, teammates, side sessions) drawn as fantasy heroes. They go on quests, gain ranks as they work, and wear
 better armor as their ranks grow.
 
-The pane speaks English by default, and Russian or Uzbek at the press of a button.
+The pane speaks English by default, and Russian or Uzbek at the press of a button. The guild can change its theme too:
+fantasy, or [Star Wars](#themes-fantasy-or-star-wars).
 
 **Contents**
 
@@ -29,6 +30,7 @@ The pane speaks English by default, and Russian or Uzbek at the press of a butto
   - [Mana: when the context runs low](#mana-when-the-context-runs-low)
   - [Envoys: sessions of their own](#envoys-sessions-of-their-own)
   - [In the terminal](#in-the-terminal)
+  - [Themes: fantasy or Star Wars](#themes-fantasy-or-star-wars)
 - [Alarms](#alarms)
   - [What raises an alarm](#what-raises-an-alarm) · [How it shows](#how-it-shows) · [Sound, mascot, notifications](#sound-mascot-notifications) · [A rehearsal: `/spend demo`](#a-rehearsal-spend-demo)
 - [Languages](#languages)
@@ -123,6 +125,7 @@ its status, `💰 $6.84 · context 48%`.
 
 **`/spend`** does what the button does: it shows the pane if it is hidden and hides it if it is shown.
 `/spend lang en|ru|uz` switches the language (see [Languages](#languages)).
+`/spend theme fantasy|starwars` changes the guild's theme (see [Themes](#themes-fantasy-or-star-wars)).
 `/spend tips reset` brings back the tips you hid (see [Tips](#tips)).
 `/spend order reset` puts the cards back in their first order (see [Reordering the cards](#the-pane-section-by-section)).
 `/spend sound on|off`, `/spend mascot on|off`, `/spend notify on|off` and `/spend demo` set up the
@@ -627,6 +630,38 @@ mark, its ⚡ count and timer and a state icon on the right, and under it a litt
 while the hero works, a full green line at the finish, a line broken by ╳ for a fall, dots while it waits. Bars are
 drawn with block characters.
 
+### Themes: fantasy or Star Wars
+
+The guild is a fantasy one until you pick another theme. In **Star Wars** it becomes a **squadron**, with sprites,
+ranks, titles and lines of its own, in all three languages; the mascot by the prompt becomes a little Jedi whose
+lightsaber turns from blue to red as the context fills.
+
+<p align="center">
+  <img src="docs/images/star-wars.png" width="640" alt="The ten Star Wars sprites, each in the six ranks">
+</p>
+
+To switch:
+
+- press **Fantasy** or **Star Wars** beside **🎭 Theme** at the bottom of the pane, or
+- type `/spend theme starwars` or `/spend theme fantasy`.
+
+The choice is kept: later sessions open in the theme you picked last.
+
+| Hero | Fantasy | Star Wars | Terminal |
+|---|---|---|---|
+| Claude | wizard | Jedi master in an orange robe | 🧘 |
+| `Explore` | scout | astromech droid | 📡 |
+| `Plan` | navigator | pilot | 🚀 |
+| `general-purpose` | robot | protocol droid | 🤖 |
+| `claude` | knight | trooper | 🪖 |
+| Teammates | alien | small green elder | 👽 |
+| Envoys | bard | princess with the plans | 👸 |
+| Any other type | rogue, bard, monk or dragon | bounty hunter, princess, furry co-pilot or dark lord | 🎯 👸 🐻 🌑 |
+
+Ranks go *youngling · padawan · knight · guardian · master · chosen one*, titles *captain · commander · general ·
+senator · my Emperor*, at the same counts and sums as in the fantasy theme, and mana is **the Force**. The theme changes
+only the guild, the mascot and the context alarms' words; the cards look the same in both.
+
 ## Alarms
 
 Some moments need your eye even while you look elsewhere: the context about to be compacted, a rate limit about to
@@ -733,7 +768,7 @@ The plugin keeps a few things in its own local storage in Claude Code:
 - the all-time totals (spend, sessions, turns, tool calls, output tokens) and each day's totals;
 - how many times each skill has run in all sessions;
 - whether you want the pane shown;
-- the language you picked;
+- the language and the guild's theme you picked;
 - whether sounds, the mascot and alarm notifications are on;
 - which cards are folded, and the order of the cards;
 - the tips you hid.

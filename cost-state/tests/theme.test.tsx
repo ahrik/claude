@@ -5,10 +5,17 @@ import { DICTS, LANGS } from '../hooks/i18n'
 import { MASCOT_H, MASCOT_W, mascotFrames } from '../hooks/mascot-art'
 import type { Mood } from '../hooks/mascot-art'
 import { emojiOf, pixels, spriteSvg } from '../hooks/sprites'
+import { CYBERPUNK } from '../hooks/cyberpunk'
+import { CYBERPUNK_ART, CYBERPUNK_EMOJI } from '../hooks/cyberpunk-art'
 import { STAR_WARS } from '../hooks/star-wars'
 import { STAR_WARS_ART, STAR_WARS_EMOJI } from '../hooks/star-wars-art'
 import { asTheme, THEMES, wordsOf } from '../hooks/theme'
 import { kept } from './open'
+
+const LAID = [
+  { id: 'starwars', words: STAR_WARS, art: STAR_WARS_ART, emoji: STAR_WARS_EMOJI },
+  { id: 'cyberpunk', words: CYBERPUNK, art: CYBERPUNK_ART, emoji: CYBERPUNK_EMOJI },
+] as const
 
 type On = Parameters<TestBody>[1]
 
@@ -45,10 +52,10 @@ function world(on: On, store: Record<string, unknown> = {}, percent = 10) {
 
 const start = { cwd: '/', surface: 'desktop', isInteractive: true } as const
 
-test('the control at the bottom puts the guild in Star Wars and back, on every surface', async ($, on) => {
-  const store = world(on)
-  await $.session.start(start)
-  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
+for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const)
+  test(`the control at the bottom puts the guild in each theme and back: ${surface}`, async ($, on) => {
+    const store = world(on)
+    await $.session.start(start)
     const ui = await $.ui.mount({ ...PANE, surface })
     expect((await ui.find({ type: 'Text', text: /GUILD/ }))?.text).toContain('GUILD')
     await ui.press({ key: 'theme-starwars' })
@@ -56,12 +63,15 @@ test('the control at the bottom puts the guild in Star Wars and back, on every s
     expect((await ui.find({ type: 'Text', text: /SQUADRON/ }))?.text).toContain('SQUADRON')
     expect(await ui.find({ type: 'Text', text: /GUILD/ })).toBeUndefined()
     expect((await ui.find({ type: 'Text', text: /youngling/ }))?.text).toContain('youngling')
+    await ui.press({ key: 'theme-cyberpunk' })
+    expect(store.theme).toBe('cyberpunk')
+    expect((await ui.find({ type: 'Text', text: /SYNDICATE/ }))?.text).toContain('SYNDICATE')
+    expect((await ui.find({ type: 'Text', text: /rookie/ }))?.text).toContain('rookie')
     await ui.press({ key: 'theme-fantasy' })
     expect(store.theme).toBe('fantasy')
     expect((await ui.find({ type: 'Text', text: /GUILD/ }))?.text).toContain('GUILD')
     await ui.unmount()
-  }
-})
+  })
 
 test('a theme picked earlier is worn from the start, in the language spoken', async ($, on) => {
   world(on, { theme: 'starwars', lang: 'ru' })
@@ -90,6 +100,9 @@ test('/spend theme switches the theme; anything else there shows how to use it',
     (await $.command.run({ command: 'spend', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })).text
   expect(await spend('theme starwars')).toBe('Theme: Star Wars.')
   expect(store.theme).toBe('starwars')
+  expect(await spend('theme cyberpunk')).toBe('Theme: Cyberpunk.')
+  expect(store.theme).toBe('cyberpunk')
+  await spend('theme starwars')
   expect(await spend('theme')).toBe(DICTS.en.theme.usage)
   expect(await spend('theme disco')).toBe(DICTS.en.theme.usage)
   expect(store.theme).toBe('starwars')
@@ -97,12 +110,12 @@ test('/spend theme switches the theme; anything else there shows how to use it',
   expect(store.theme).toBe('fantasy')
 })
 
-test('Star Wars has every word of the guild, pools alike in length in each language', () => {
+test('each theme has every word of the guild, pools alike in length in each language', () => {
   const shape = (v: unknown, at = ''): string[] =>
     v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => shape(x, `${at}.${k}`)) : [`${at}:${typeof v}`]
-  for (const l of LANGS) {
-    expect(shape(STAR_WARS[l])).toEqual(shape(STAR_WARS.en))
-    const d = wordsOf(l, 'starwars')
+  for (const [id, words, l] of LAID.flatMap(t => LANGS.map(l => [t.id, t.words, l] as const))) {
+    expect(shape(words[l])).toEqual(shape(words.en))
+    const d = wordsOf(l, id)
     expect(d.titles.length).toBe(DICTS[l].titles.length)
     expect(d.ranks.length).toBe(DICTS[l].ranks.length)
     // The words that are not the guild's stay the language's own.
@@ -115,24 +128,25 @@ test('Star Wars has every word of the guild, pools alike in length in each langu
   expect(asTheme('disco')).toBe('fantasy')
 })
 
-test('every Star Wars sprite is 16 by 16, each cell in a color of its own', () => {
+test('every theme\'s sprite is 16 by 16, each cell in a color of its own', () => {
   const RANK_LETTERS = 'bGPpRr'
-  for (const [kind, art] of Object.entries(STAR_WARS_ART)) {
+  for (const { id, art: arts, emoji } of LAID) for (const [kind, art] of Object.entries(arts)) {
     for (const row of [...art.top, ...(art.body ?? []), ...Object.values(art.over ?? {})]) expect(row.length).toBe(16)
     expect(art.top.length).toBe(5)
     if (art.body) expect(art.body.length).toBe(11)
     for (const ch of RANK_LETTERS) expect(ch in art.palette).toBe(false)
-    for (const row of pixels(kind, 5, 'starwars')) for (const ch of row) expect(ch === '.' || ch in art.palette || RANK_LETTERS.includes(ch)).toBe(true)
-    expect(STAR_WARS_EMOJI[kind]).toBeDefined()
+    for (const row of pixels(kind, 5, id)) for (const ch of row) expect(ch === '.' || ch in art.palette || RANK_LETTERS.includes(ch)).toBe(true)
+    expect(emoji[kind]).toBeDefined()
   }
+  for (const { art } of LAID) expect(Object.keys(art).sort()).toEqual(Object.keys(STAR_WARS_ART).sort())
   // The same kinds as the fantasy ones: no helper is left without a sprite of its own.
   for (const type of ['main', 'Explore', 'Plan', 'general-purpose', 'claude', 'teammate', 'envoy', 'a', 'b', 'c', 'd'])
     for (const theme of THEMES) expect(emojiOf(type, theme).length).toBeGreaterThan(0)
 })
 
-test('the Jedi mascot fits the canvas in every mood', () => {
-  for (const mood of ['doze', 'cast', 'sweat', 'panic', 'cheer'] as Mood[]) {
-    const anim = mascotFrames(mood, 'warn', 'starwars')
+test('each theme\'s mascot fits the canvas in every mood', () => {
+  for (const { id } of LAID) for (const mood of ['doze', 'cast', 'sweat', 'panic', 'cheer'] as Mood[]) {
+    const anim = mascotFrames(mood, 'warn', id)
     expect(anim.frames).not.toEqual(mascotFrames(mood, 'warn').frames)
     for (const f of anim.frames) {
       expect(f.length).toBe(MASCOT_H)

@@ -9,6 +9,7 @@ import type { Dict } from './i18n'
 import { APPLE, levelTone } from './look'
 import { heroLine, rankIndex, rankMark, rankOf, thinkLine, titleIndex, waitLine } from './lines'
 import { emojiOf, ENVOY, spriteSvg } from './sprites'
+import { SIGNS } from './theme'
 import { kit, levelColor, short } from './ui'
 
 const initial: Crew = {
@@ -389,7 +390,7 @@ export async function renderCrew(
   const done = c.agents.filter(hero => hero.status === 'completed').length
   const laneW = Math.max(6, Math.min(14, Math.floor(cols / 3)))
   const hpW = Math.max(4, Math.min(8, Math.floor(cols / 6)))
-  const sign = theme === 'starwars' ? '🌌' : '🛡'
+  const sign = SIGNS[theme]
   const withSprites = !isTerminal && Svg !== undefined
 
   // Every hero is one gap and two one-line rows, so the section's height is known before drawing.
@@ -408,7 +409,7 @@ export async function renderCrew(
       {withSprites ? (
         <Box flexDirection="row" justifyContent="space-between">
           <Box flexDirection="row" gap={1} alignItems="center">
-            <Tile icon={sign} tint="purple" glyph={theme === 'starwars' ? 'sparkles' : 'shield'} />
+            <Tile icon={sign.emoji} tint="purple" glyph={sign.glyph} />
             <Text weight="semibold">{d.guild}</Text>
           </Box>
           <Box flexDirection="row" gap={1} flexShrink={0}>
@@ -427,7 +428,7 @@ export async function renderCrew(
       ) : (
         <Box flexDirection="row" justifyContent="space-between">
           <Text weight="bold" color="claude">
-            {sign} {d.guild}
+            {sign.emoji} {d.guild}
           </Text>
           <Box flexDirection="row" gap={1} flexShrink={0}>
             {inPlay > 0 && <Text color="claude">⚔ {fill(d.onQuest, inPlay)}</Text>}

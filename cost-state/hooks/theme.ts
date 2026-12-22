@@ -2,8 +2,10 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Lang, ThemeId } from '../types'
+import { CYBERPUNK } from './cyberpunk'
 import { DICTS } from './i18n'
 import type { Dict } from './i18n'
+import type { GlyphName } from './look'
 import { STAR_WARS } from './star-wars'
 
 /**
@@ -13,8 +15,15 @@ import { STAR_WARS } from './star-wars'
  * is kept in `$.store`.
  */
 
-export const THEMES = ['fantasy', 'starwars'] as const satisfies readonly ThemeId[]
+export const THEMES = ['fantasy', 'starwars', 'cyberpunk'] as const satisfies readonly ThemeId[]
 export const DEFAULT_THEME: ThemeId = 'fantasy'
+
+/** The guild's sign in each theme: its emoji, and the glyph on its tile where the pane draws one. */
+export const SIGNS: Record<ThemeId, { emoji: string; glyph: GlyphName }> = {
+  fantasy: { emoji: '🛡', glyph: 'shield' },
+  starwars: { emoji: '🌌', glyph: 'sparkles' },
+  cyberpunk: { emoji: '🌃', glyph: 'bolt' },
+}
 
 export const isTheme = (v: unknown): v is ThemeId => typeof v === 'string' && (THEMES as readonly string[]).includes(v)
 
@@ -49,9 +58,16 @@ export type ThemeWords = Pick<
 
 const lay = (d: Dict, w: ThemeWords): Dict => ({ ...d, ...w, fx: { ...d.fx, ...w.fx } })
 
+const laid = (w: Record<Lang, ThemeWords>): Record<Lang, Dict> => ({
+  en: lay(DICTS.en, w.en),
+  ru: lay(DICTS.ru, w.ru),
+  uz: lay(DICTS.uz, w.uz),
+})
+
 const THEMED: Record<ThemeId, Record<Lang, Dict>> = {
   fantasy: DICTS,
-  starwars: { en: lay(DICTS.en, STAR_WARS.en), ru: lay(DICTS.ru, STAR_WARS.ru), uz: lay(DICTS.uz, STAR_WARS.uz) },
+  starwars: laid(STAR_WARS),
+  cyberpunk: laid(CYBERPUNK),
 }
 
 /** The words of a language, as the theme says them. */

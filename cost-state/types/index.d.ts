@@ -1,8 +1,8 @@
 /** The language the pane speaks: English by default, or Russian, or Uzbek (Latin script). */
 export type Lang = 'en' | 'ru' | 'uz'
 
-/** The guild's theme: its own fantasy, or Star Wars. */
-export type ThemeId = 'fantasy' | 'starwars'
+/** The guild's theme: its own fantasy, Star Wars, or cyberpunk. */
+export type ThemeId = 'fantasy' | 'starwars' | 'cyberpunk'
 
 export type Totals = {
   usd: number

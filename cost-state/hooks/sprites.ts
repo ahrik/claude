@@ -1,4 +1,5 @@
 import type { HeroStatus, ThemeId } from '../types'
+import { CYBERPUNK_ART, CYBERPUNK_EMOJI } from './cyberpunk-art'
 import { STAR_WARS_ART, STAR_WARS_EMOJI } from './star-wars-art'
 
 /**
@@ -171,6 +172,7 @@ export const kindOf = (type: string) => KIND[type] ?? SPARE[hashOf(type) % SPARE
 const LOOKS: Record<ThemeId, { art: Record<string, Art>; emoji: Record<string, string> }> = {
   fantasy: { art: ART, emoji: EMOJI },
   starwars: { art: STAR_WARS_ART, emoji: STAR_WARS_EMOJI },
+  cyberpunk: { art: CYBERPUNK_ART, emoji: CYBERPUNK_EMOJI },
 }
 
 const artOf = (kind: string, theme: ThemeId) => LOOKS[theme].art[kind] ?? LOOKS[theme].art.robot!

@@ -39,6 +39,19 @@ const JEDI = [
   '.K...K..',
 ]
 
+/** The cyberpunk theme's: a runner with bright hair and a visor, a blade of light in hand. */
+const RUNNER = [
+  '.......O',
+  '..HHHH.O',
+  '.HHHHH.O',
+  '.SVVVV.O',
+  '.SSSSS.O',
+  'CCCyCCCB',
+  'CCCyCCCB',
+  '.CCyCC..',
+  '.K...K..',
+]
+
 const BASE: Record<string, string> = {
   A: '#ffd84a',
   H: '#d97757',
@@ -57,10 +70,17 @@ const BASE: Record<string, string> = {
   x: '#ffffff', // white
 }
 
-/** The colors the Jedi wears that the wizard does not: a brown hood, a steel hilt. */
-const JEDI_COLORS: Record<string, string> = { H: '#7a5230', B: '#9aa4b1' }
+/**
+ * Each theme's mascot: its body, the colors it wears that the wizard does not, and the cell that
+ * glints as it casts (the hat's star, or the blade's tip).
+ */
+const LOOKS: Record<ThemeId, { body: readonly string[]; colors: Record<string, string>; glint: [number, number, string] }> = {
+  fantasy: { body: WIZARD, colors: {}, glint: [3, 0, 'x'] },
+  starwars: { body: JEDI, colors: { H: '#7a5230', B: '#9aa4b1' }, glint: [7, 0, 'x'] },
+  cyberpunk: { body: RUNNER, colors: { H: '#ff4fd8', V: '#5ee0ff', y: '#e8ff3b', K: '#3a3448', B: '#8792a6' }, glint: [7, 0, 'x'] },
+}
 
-/** The orb atop the staff, or the saber's blade, in the mana's color by level. */
+/** The orb atop the staff, or the blade in the hand, in the mana's color by level. */
 const ORB: Record<Level, [string, string]> = {
   calm: ['#4f8cff', '#9cc0ff'],
   notice: ['#e0a03a', '#ffd27a'],
@@ -112,14 +132,12 @@ const ORB_BRIGHT: [number, number, string] = [7, 3, 'o']
 
 export type MascotAnim = { frames: string[][]; ms: number; palette: Record<string, string> }
 
-/** The frames of a mood and how long each shows; the orb, or the saber, takes the context's level. */
+/** The frames of a mood and how long each shows; the orb, or the blade, takes the context's level. */
 export function mascotFrames(mood: Mood, level: Level = 'calm', theme: ThemeId = 'fantasy'): MascotAnim {
-  const isJedi = theme === 'starwars'
-  const wizard = (changes: readonly [number, number, string][] = []) => dressed(isJedi ? JEDI : WIZARD, changes)
-  // What glints as it casts: the hat's star, or the saber's tip.
-  const glint: [number, number, string] = isJedi ? [7, 0, 'x'] : [3, 0, 'x']
+  const { body: base, colors, glint } = LOOKS[theme]
+  const wizard = (changes: readonly [number, number, string][] = []) => dressed(base, changes)
   const [orb, glow] = ORB[level]
-  const palette = { ...BASE, ...(isJedi ? JEDI_COLORS : {}), O: orb, o: glow }
+  const palette = { ...BASE, ...colors, O: orb, o: glow }
   switch (mood) {
     case 'doze': {
       const body = wizard(CLOSED_EYES)

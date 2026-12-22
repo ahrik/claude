@@ -315,7 +315,7 @@ async function togglePane($: EngineInterface) {
 // ---------- the language, kept across sessions ----------
 
 const registerCommand = ($: EngineInterface, d: Dict) =>
-  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | theme fantasy|starwars | sound|mascot|notify on|off | tips reset | order reset | demo]' }).catch(() => undefined)
+  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | theme fantasy|starwars|cyberpunk | sound|mascot|notify on|off | tips reset | order reset | demo]' }).catch(() => undefined)
 
 /** Speaks `to` from now on, in this session and the next ones: the pane, its title, the band, `/spend`. */
 async function setLang($: EngineInterface, to: Lang) {
@@ -912,7 +912,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const themeRow = (
     <Box flexDirection="row" gap={isTerminal ? 2 : 1} flexWrap="wrap" alignItems="center">
       <Text dimColor>{d.theme.label}</Text>
-      <Box flexDirection="row" gap={isTerminal ? 2 : 0} {...(isTerminal ? {} : ({ borderStyle: 'round', borderColor: SURFACE.segment, backgroundColor: SURFACE.segment } as const))}>
+      <Box flexDirection="row" flexWrap="wrap" flexShrink={1} gap={isTerminal ? 2 : 0} {...(isTerminal ? {} : ({ borderStyle: 'round', borderColor: SURFACE.segment, backgroundColor: SURFACE.segment } as const))}>
         {THEMES.map(t => (
           <Box paddingX={isTerminal ? 0 : 1} backgroundColor={!isTerminal && t === theme ? SURFACE.selected : undefined}>
             <Button key={`theme-${t}`} label={`${d.theme.label}: ${d.theme.names[t]}`} plain onPress={() => void setTheme($, t).catch(() => undefined)}>

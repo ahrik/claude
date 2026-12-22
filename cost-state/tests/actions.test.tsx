@@ -38,7 +38,9 @@ function world(on: On, draft = '') {
   const commands: string[] = []
   const aborts: string[] = []
   const toasts: string[] = []
+  const sounds: string[] = []
   const box = { text: draft }
+  on('audio.play', (_, e) => (sounds.push(String((e as { clip: { asset?: string } }).clip.asset)), { value: undefined }))
   on('ui.toast', (_, e) => (toasts.push(String((e as { text?: string }).text)), { value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [] }))
@@ -61,7 +63,7 @@ function world(on: On, draft = '') {
   on('turn.abort', (_, e) => (aborts.push((e as { turnId: string }).turnId), { value: undefined }))
   on('prompt.read', () => ({ value: { text: box.text, cursor: box.text.length } }))
   on('prompt.fill', (_, e) => ((box.text = e.text), { isFilled: true }) as never)
-  return { clock, store, compacts, commands, aborts, toasts, box }
+  return { clock, store, compacts, commands, aborts, toasts, sounds, box }
 }
 
 const turn = { answer: '', durationMs: 1000, isAborted: false, turnId: 't1', reason: 'answer' } as const
@@ -165,9 +167,14 @@ test('the switches turn sound, mascot and alerts on and off, and keep the choice
   expect((await ui.find({ type: 'Button', key: 'switch-isMascotOn' }))?.props.dimColor).toBe(false)
   await ui.press({ key: 'switch-isSoundOn' })
   await ui.press({ key: 'switch-isNotifyOn' })
+  // Sound is heard as it turns on; the other switches say nothing, nor does sound going off.
+  expect(w.sounds).toEqual(['sounds/fantasy/hello.wav'])
   expect(w.store.fxPrefs).toEqual({ isSoundOn: true, isMascotOn: true, isNotifyOn: false })
   expect((await ui.find({ type: 'Button', key: 'switch-isSoundOn' }))?.props.dimColor).toBe(false)
   expect((await ui.find({ type: 'Button', key: 'switch-isNotifyOn' }))?.props.dimColor).toBe(true)
+  await ui.press({ key: 'switch-isMascotOn' })
+  await ui.press({ key: 'switch-isSoundOn' })
+  expect(w.sounds).toHaveLength(1)
   await ui.unmount()
 })
 

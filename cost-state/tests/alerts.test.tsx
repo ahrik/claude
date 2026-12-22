@@ -187,25 +187,27 @@ test('sound plays once the person turns it on, at most once each 30 seconds unle
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const said = await spend($, 'sound on')
   expect(said.text).toBe('Sounds on.')
+  // The theme says hello at once, and holds nothing after it back.
+  expect(w.sounds).toEqual(['sounds/fantasy/hello.wav'])
   // The bell at warn, then the alarm at critical at once: the more urgent one is not held back.
   fig.ctx = 85
   await $.session.measure(measure(w.usage()))
   fig.ctx = 95
   await $.session.measure(measure(w.usage()))
-  expect(w.sounds).toEqual(['sounds/warn.wav', 'sounds/critical.wav'])
+  expect(w.sounds).toEqual(['hello', 'warn', 'critical'].map(n => `sounds/fantasy/${n}.wav`))
   // Within the 30 seconds the mana's return and the same alarm again are held back.
   fig.ctx = 50
   await $.session.measure(measure(w.usage()))
   fig.ctx = 95
   await $.session.measure(measure(w.usage()))
-  expect(w.sounds).toHaveLength(2)
+  expect(w.sounds).toHaveLength(3)
   // 30 seconds on, the mana's return sounds, and the more urgent alarm right after it.
   await w.clock.advance(31_000)
   fig.ctx = 50
   await $.session.measure(measure(w.usage()))
   fig.ctx = 96
   await $.session.measure(measure(w.usage()))
-  expect(w.sounds).toEqual(['sounds/warn.wav', 'sounds/critical.wav', 'sounds/restore.wav', 'sounds/critical.wav'])
+  expect(w.sounds).toEqual(['hello', 'warn', 'critical', 'restore', 'critical'].map(n => `sounds/fantasy/${n}.wav`))
   expect((await spend($, 'sound maybe')).text).toContain('Usage: /spend')
 })
 

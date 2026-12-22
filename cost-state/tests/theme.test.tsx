@@ -110,6 +110,35 @@ test('/spend theme switches the theme; anything else there shows how to use it',
   expect(store.theme).toBe('fantasy')
 })
 
+test('a theme says hello as it is picked, and the alarms sound in it; silent while sound is off', async ($, on) => {
+  const store = world(on, { theme: 'starwars' })
+  const sounds: string[] = []
+  on('audio.play', (_, e) => (sounds.push(String((e as { clip: { asset?: string } }).clip.asset)), { value: undefined }))
+  const spend = (args: string) =>
+    $.command.run({ command: 'spend', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
+  await $.session.start(start)
+  await spend('theme fantasy')
+  expect(sounds).toEqual([])
+  await spend('sound on')
+  await spend('theme starwars')
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'theme-cyberpunk' })
+  await ui.unmount()
+  expect(store.theme).toBe('cyberpunk')
+  expect(sounds).toEqual(['fantasy', 'starwars', 'cyberpunk'].map(t => `sounds/${t}/hello.wav`))
+  const context = { tokens: 170_000, window: 200_000, percent: 85 }
+  await $.session.measure({ context, rateLimits: [], cost: { usd: 0 }, changed: ['context'] })
+  expect(sounds.at(-1)).toBe('sounds/cyberpunk/warn.wav')
+})
+
+test('sound left on from a session before starts the next one in silence', async ($, on) => {
+  world(on, { theme: 'starwars', fxPrefs: { isSoundOn: true } })
+  const sounds: unknown[] = []
+  on('audio.play', (_, e) => (sounds.push(e), { value: undefined }))
+  await $.session.start(start)
+  expect(sounds).toEqual([])
+})
+
 test('each theme has every word of the guild, pools alike in length in each language', () => {
   const shape = (v: unknown, at = ''): string[] =>
     v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => shape(x, `${at}.${k}`)) : [`${at}:${typeof v}`]

@@ -670,8 +670,8 @@ The choice is kept: later sessions open in the theme you picked last.
 | Titles | captain · commander · general · senator · my Emperor | choom · client · fixer · director · boss of the city |
 | Mana | the Force | the neurolink's charge |
 
-Ranks and titles come at the same counts and sums in every theme. The theme changes only the guild, the mascot and the
-context alarms' words; the cards look the same in all of them.
+Ranks and titles come at the same counts and sums in every theme. The theme changes only the guild, the mascot, the
+context alarms' words and the [sounds](#sound-mascot-notifications); the cards look the same in all of them.
 
 ### Chapters: a theme that grows
 
@@ -693,7 +693,7 @@ A new chapter brings:
 - **new lines** for Claude, waiting and thinking, on top of the ones it had;
 - **a new piece of attire** for the mascot: a trimmed hem, a belt, a cape, and last a shining staff or hilt.
 
-It opens with confetti, a cheering mascot, a toast with its name and, if sounds are on, a fanfare. The line under
+It opens with confetti, a cheering mascot, a toast with its name and, if sounds are on, a sound of the theme's own. The line under
 **🎭 Theme** at the bottom of the pane shows the chapter and the points to the next one, as in *Chapter 2 · A castle of
 our own 240/500*. A chapter once opened is never lost.
 
@@ -760,10 +760,13 @@ Toasts, the bar line and notifications work there too.
   system for reduced motion or the window is in the background. In the terminal it shows while the pane is hidden:
   the docked pane covers the place it stands in. `/spend mascot off` sends it away, `/spend mascot on`
   calls it back. It is on by default.
-- **Sounds** are short 8-bit chimes: a bell at warn, an alarm at critical, and others for a level-up, a title, coins,
-  frost and the mana coming back. At most one sound plays every 30 seconds, unless a more urgent one follows (the
-  alarm at critical right after the bell at warn). They are **off** by default:
-  `/spend sound on` or the **🔊 Sound** switch turns them on.
+- **Sounds** are short cues, up to a second and a half: one at warn, an alarm at critical, and others for a level-up,
+  a title, a new chapter, coins, frost, a fall and the mana coming back. Each [theme](#themes-fantasy-star-wars-or-cyberpunk) has its own set, all
+  synthesized for this plugin: 8-bit chimes, a harp and a horn in Fantasy; droid chirps, a klaxon and a humming blade
+  in Star Wars; glitches, saw synths and a deep bass in Cyberpunk. At most one sound plays every 30 seconds, unless a
+  more urgent one follows (the alarm at critical right after the bell at warn). They are **off** by default:
+  `/spend sound on` or the **🔊 Sound** switch turns them on. The theme then says a short hello, and again whenever
+  you pick a theme.
 - **System notifications** come at critical only. `/spend notify off` stops them; the pane, the toasts and the bar
   line stay. They are on by default.
 

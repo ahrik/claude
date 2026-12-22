@@ -5,6 +5,7 @@ import type { Alerts, FxEvent, FxKind, FxPrefs, Level, Stats } from '../types'
 import { CTX_AT, levelOf, levelRank, LIMIT_AT } from './fx'
 import type { Dict } from './i18n'
 import { titleIndex } from './lines'
+import { readTheme } from './theme'
 
 /**
  * The pane's alarms: how alarming the context and each rate limit are, said once as they climb
@@ -57,7 +58,7 @@ const CUE: Record<FxKind, string> = {
   coins: 'coins',
   freeze: 'freeze',
   restore: 'restore',
-  chapter: 'fanfare',
+  chapter: 'chapter',
 }
 
 /** The one-shots still playing at `now`, of a kind and for a hero when given. */
@@ -94,6 +95,20 @@ let lastUrgency = 0
 /** How urgent a cue is: a more urgent one is not held back by a milder one just played. */
 const URGENCY: Record<string, number> = { critical: 2, warn: 1 }
 
+/** Plays a cue as the theme worn sounds it: every theme has each of them, `sounds/<theme>/<name>.wav`. */
+async function play($: EngineInterface, name: string) {
+  const theme = await readTheme($)
+  void $.audio.play({ asset: `sounds/${theme}/${name}.wav` }).catch(() => undefined)
+}
+
+/**
+ * The theme's hello, when sound is on: the answer to a press or a command that picks the theme or
+ * turns sound on. It stands outside the 30 s, so it is always heard and never holds an alarm back.
+ */
+export async function greet($: EngineInterface) {
+  if ((await read($, prefs).catch(() => DEFAULT_PREFS)).isSoundOn) await play($, 'hello')
+}
+
 /**
  * A short cue, when the person turned sound on: no more than one each 30 s, unless it is more
  * urgent than the last (the alarm at critical right after the bell at warn).
@@ -105,7 +120,7 @@ export async function cue($: EngineInterface, name: string) {
   if (now - lastSoundAt < SOUND_GAP_MS && urgency <= lastUrgency) return
   lastSoundAt = now
   lastUrgency = urgency
-  void $.audio.play({ asset: `sounds/${name}.wav` }).catch(() => undefined)
+  await play($, name)
 }
 
 // ---------- levels ----------

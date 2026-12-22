@@ -1,3 +1,4 @@
+import type { ThemeId } from '../types'
 import type { Level } from './fx'
 
 /**
@@ -25,6 +26,19 @@ const WIZARD = [
   '.K...K.B',
 ]
 
+/** The Star Wars theme's: a hooded Jedi, the eyes where the wizard's are, a saber for the staff. */
+const JEDI = [
+  '.......O',
+  '..HHH..O',
+  '.HHHHH.O',
+  '.HESEH.O',
+  '.HSSSH.O',
+  'CCCcCCCB',
+  'CCCcCCCB',
+  '.CCcCC..',
+  '.K...K..',
+]
+
 const BASE: Record<string, string> = {
   A: '#ffd84a',
   H: '#d97757',
@@ -43,7 +57,10 @@ const BASE: Record<string, string> = {
   x: '#ffffff', // white
 }
 
-/** The orb atop the staff, in the mana's color by level. */
+/** The colors the Jedi wears that the wizard does not: a brown hood, a steel hilt. */
+const JEDI_COLORS: Record<string, string> = { H: '#7a5230', B: '#9aa4b1' }
+
+/** The orb atop the staff, or the saber's blade, in the mana's color by level. */
 const ORB: Record<Level, [string, string]> = {
   calm: ['#4f8cff', '#9cc0ff'],
   notice: ['#e0a03a', '#ffd27a'],
@@ -66,9 +83,9 @@ const lay = (grid: Grid, rows: readonly string[], x: number, y: number) => {
   return grid
 }
 
-/** The wizard with a few cells changed: `[x, y, letter]`, in the wizard's own coordinates. */
-const wizard = (changes: readonly [number, number, string][] = []) => {
-  const rows = WIZARD.map(r => r.split(''))
+/** A body with a few cells changed: `[x, y, letter]`, in the body's own coordinates. */
+const dressed = (body: readonly string[], changes: readonly [number, number, string][]) => {
+  const rows = body.map(r => r.split(''))
   for (const [x, y, ch] of changes) if (rows[y]) rows[y]![x] = ch
   return rows.map(r => r.join(''))
 }
@@ -95,10 +112,14 @@ const ORB_BRIGHT: [number, number, string] = [7, 3, 'o']
 
 export type MascotAnim = { frames: string[][]; ms: number; palette: Record<string, string> }
 
-/** The frames of a mood and how long each shows; the orb takes the context's level. */
-export function mascotFrames(mood: Mood, level: Level = 'calm'): MascotAnim {
+/** The frames of a mood and how long each shows; the orb, or the saber, takes the context's level. */
+export function mascotFrames(mood: Mood, level: Level = 'calm', theme: ThemeId = 'fantasy'): MascotAnim {
+  const isJedi = theme === 'starwars'
+  const wizard = (changes: readonly [number, number, string][] = []) => dressed(isJedi ? JEDI : WIZARD, changes)
+  // What glints as it casts: the hat's star, or the saber's tip.
+  const glint: [number, number, string] = isJedi ? [7, 0, 'x'] : [3, 0, 'x']
   const [orb, glow] = ORB[level]
-  const palette = { ...BASE, O: orb, o: glow }
+  const palette = { ...BASE, ...(isJedi ? JEDI_COLORS : {}), O: orb, o: glow }
   switch (mood) {
     case 'doze': {
       const body = wizard(CLOSED_EYES)
@@ -123,7 +144,7 @@ export function mascotFrames(mood: Mood, level: Level = 'calm'): MascotAnim {
         ms: 150,
         palette,
         frames: sparks.map(([rows, x, y], i) =>
-          frame(wizard(i % 2 ? [ORB_BRIGHT] : [[3, 0, 'x']]), 0, 0, [[rows, x, y]]),
+          frame(wizard(i % 2 ? [ORB_BRIGHT] : [glint]), 0, 0, [[rows, x, y]]),
         ),
       }
     }

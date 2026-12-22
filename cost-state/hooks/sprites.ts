@@ -1,4 +1,5 @@
-import type { HeroStatus } from '../types'
+import type { HeroStatus, ThemeId } from '../types'
+import { STAR_WARS_ART, STAR_WARS_EMOJI } from './star-wars-art'
 
 /**
  * Pixel heroes for the crew: 16×16 sprites built from one body and a head of each kind's own,
@@ -7,9 +8,11 @@ import type { HeroStatus } from '../types'
  * gold for a legend. The terminal has no Svg: it shows the emoji in `EMOJI` instead.
  */
 
-type Art = {
+export type Art = {
   /** Rows 0–4: the hat, hood or helmet. */
   top: string[]
+  /** Rows 5–15, for one that is not built like the others: else the shared body. */
+  body?: string[]
   /** Rows drawn over the rest, by row: '.' leaves what is under it. */
   over?: Record<number, string>
   palette: Record<string, string>
@@ -125,10 +128,10 @@ const ART: Record<string, Art> = {
   },
 }
 
-/** Which sprite each agent type wears. */
 /** The type of a hero that is a session of its own, started from this one: a guild envoy. */
 export const ENVOY = 'envoy'
 
+/** Which sprite each agent type wears. */
 const KIND: Record<string, string> = {
   main: 'wizard',
   Explore: 'scout',
@@ -164,7 +167,15 @@ export const hashOf = (text: string) => {
 /** The sprite an agent type wears; an unknown type always gets the same spare one. */
 export const kindOf = (type: string) => KIND[type] ?? SPARE[hashOf(type) % SPARE.length] ?? 'robot'
 
-export const emojiOf = (type: string) => EMOJI[kindOf(type)] ?? '🤖'
+/** Each theme's sprites and their emoji, by the same kinds. */
+const LOOKS: Record<ThemeId, { art: Record<string, Art>; emoji: Record<string, string> }> = {
+  fantasy: { art: ART, emoji: EMOJI },
+  starwars: { art: STAR_WARS_ART, emoji: STAR_WARS_EMOJI },
+}
+
+const artOf = (kind: string, theme: ThemeId) => LOOKS[theme].art[kind] ?? LOOKS[theme].art.robot!
+
+export const emojiOf = (type: string, theme: ThemeId = 'fantasy') => LOOKS[theme].emoji[kindOf(type)] ?? '🤖'
 
 // ---------- what a rank adds: each step keeps the ones below it ----------
 // Their letters are ones no hero's palette uses.
@@ -222,9 +233,9 @@ const paint = (rows: string[][], layer: Record<number, string>, isUnder = false)
  * The 16 rows of a sprite: its head over the shared body, its rank's armor over both, its own
  * extras (staff, beard, weapon) over that, and a veteran's cape behind it all.
  */
-export const pixels = (kind: string, tier = 0) => {
-  const art = ART[kind] ?? ART.robot!
-  const rows = [...art.top, ...BODY].map(r => r.padEnd(16, '.').slice(0, 16).split(''))
+export const pixels = (kind: string, tier = 0, theme: ThemeId = 'fantasy') => {
+  const art = artOf(kind, theme)
+  const rows = [...art.top, ...(art.body ?? BODY)].map(r => r.padEnd(16, '.').slice(0, 16).split(''))
   if (tier >= 1) paint(rows, BELT)
   if (tier >= 2) paint(rows, PAULDRONS)
   paint(rows, art.over ?? {})
@@ -302,11 +313,11 @@ const glow = (sprite: string[], color: string, isGrey: boolean) => {
  * Running bounces with sparks; idle breathes and sleeps; waiting pulses; done holds a star.
  * `tier` is the hero's rank, 0 for a recruit up to 5 for a legend: each step adds to the look.
  */
-export function spriteSvg(type: string, status: HeroStatus, isMain: boolean, tier = 0) {
+export function spriteSvg(type: string, status: HeroStatus, isMain: boolean, tier = 0, theme: ThemeId = 'fantasy') {
   const kind = kindOf(type)
-  const art = ART[kind] ?? ART.robot!
+  const art = artOf(kind, theme)
   const isDown = status === 'failed' || status === 'killed'
-  const sprite = pixels(kind, tier)
+  const sprite = pixels(kind, tier, theme)
   // A master's aura and a legend's glow sit behind the sprite, in its group: they move with it.
   const light =
     (tier >= 4 ? aura(tier >= 5 ? AURA_GOLD : AURA, isDown) : '') + (tier >= 5 ? glow(sprite, GLOW, isDown) : '')

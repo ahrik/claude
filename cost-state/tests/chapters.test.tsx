@@ -20,6 +20,8 @@ const PANE = {
 
 function world(on: On, store: Record<string, unknown> = {}) {
   const toasts: string[] = []
+  const sounds: string[] = []
+  on('audio.play', (_, e) => (sounds.push(String((e as { clip: { asset?: string } }).clip.asset)), { value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [] }))
   on('ui.status', () => ({ value: undefined }))
@@ -41,7 +43,7 @@ function world(on: On, store: Record<string, unknown> = {}) {
   on('agent.list', () => ({ value: [] }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('tool.call', () => ({ result: {} }))
-  return { store, toasts }
+  return { store, toasts, sounds }
 }
 
 declare const setTimeout: (run: () => void, ms: number) => unknown
@@ -123,7 +125,7 @@ test('the theme worn earns a point a tool and five a turn of the main loop, none
 })
 
 test('a new chapter is cheered once, and the pane moves into it', async ($, on) => {
-  const { store, toasts } = world(on, { theme: 'cyberpunk', themeXp: { fantasy: 600, cyberpunk: 98 } })
+  const { store, toasts, sounds } = world(on, { fxPrefs: { isSoundOn: true }, theme: 'cyberpunk', themeXp: { fantasy: 600, cyberpunk: 98 } })
   await $.session.start(start)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect((await ui.find({ type: 'Text', text: /Chapter 1/ }))?.text).toContain('Neon basement')
@@ -135,6 +137,7 @@ test('a new chapter is cheered once, and the pane moves into it', async ($, on) 
   for (let i = 0; i < 3; i++) await $.tool.call({ tool: 'Bash', command: 'ls' })
   await settle()
   expect(said()).toEqual(['📖 Chapter 2: A channel of our own'])
+  expect(sounds).toEqual(['sounds/cyberpunk/chapter.wav'])
   expect((await ui.find({ type: 'Text', text: /Chapter 2/ }))?.text).toContain('A channel of our own')
   expect((await ui.find({ type: 'Text', text: /102\/500/ }))?.text).toBe('102/500')
   expect((await ui.findAll({ type: 'Svg' })).some(s => s.props.alt === '🎉')).toBe(true)

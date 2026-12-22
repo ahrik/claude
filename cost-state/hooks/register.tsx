@@ -1,8 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
-import type { CardId, FinderPick, Lang, SkillEntry, SkillScope, SkillUse, Stats, ThemeId, TipId, Totals } from '../types'
-import { addFx, checkAlerts, checkTurnCost, loadPrefs, noteSurface, playing, readAlerts, readPrefs, resetWhen, setPref } from './alerts'
+import type { CardId, FinderPick, FxPrefs, Lang, SkillEntry, SkillScope, SkillUse, Stats, ThemeId, TipId, Totals } from '../types'
+import { addFx, checkAlerts, checkTurnCost, greet, loadPrefs, noteSurface, playing, readAlerts, readPrefs, resetWhen, setPref } from './alerts'
 import type { Before } from './alerts'
 import { CHAPTER_FROM, chapterIndex, chapterOf, gainXp, loadXp, nextChapterAt, readXp, XP } from './chapters'
 import { compactNow, compactWithFocus, noteTurnDone, noteTurnStart, pressClear, readActions, stopTurn } from './actions'
@@ -72,11 +72,23 @@ async function dictNow($: EngineInterface) {
   return wordsOf(asLang(await read($, lang).catch(() => DEFAULT_LANG)), theme, chapterIndex((await readXp($))[theme]))
 }
 
-/** A chapter opens: confetti, a cheering mascot, a fanfare, and its name in a toast. */
+/** A chapter opens: confetti, a cheering mascot, a sound of its own, and its name in a toast. */
 async function openChapter($: EngineInterface, theme: ThemeId, chapter: number) {
   const { name } = chapterOf(theme, asLang(await read($, lang).catch(() => DEFAULT_LANG)), chapter)
   $.ui.toast(fill((await dictNow($)).chapter.opened, chapter + 1).replace('{s}', name))
   await addFx($, { kind: 'chapter', hero: 'main' })
+}
+
+/** The person picks a theme: it is put on, and says hello if sound is on. */
+async function pickTheme($: EngineInterface, to: ThemeId) {
+  await setTheme($, to)
+  await greet($)
+}
+
+/** The person turns a switch; sound, once on, is heard at once. */
+async function turnSwitch($: EngineInterface, key: keyof FxPrefs, value: boolean) {
+  await setPref($, key, value)
+  if (key === 'isSoundOn' && value) await greet($)
 }
 
 /** The theme worn now earns experience; never holds anything up, never fails. */
@@ -423,13 +435,13 @@ export const register: Register = on => {
     const d = await dictNow($)
     if (word === 'theme') {
       if (!isTheme(arg)) return { text: d.theme.usage }
-      await setTheme($, arg)
+      await pickTheme($, arg)
       return { text: d.theme.set.replace('{s}', d.theme.names[arg]) }
     }
     const SWITCH = { sound: 'isSoundOn', mascot: 'isMascotOn', notify: 'isNotifyOn' } as const
     if (word === 'sound' || word === 'mascot' || word === 'notify') {
       if (arg !== 'on' && arg !== 'off') return { text: d.fx.usage }
-      await setPref($, SWITCH[word], arg === 'on')
+      await turnSwitch($, SWITCH[word], arg === 'on')
       return { text: d.fx[`${word}${arg === 'on' ? 'On' : 'Off'}`] }
     }
     if (word === 'tips') {
@@ -920,7 +932,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const switchesRow = (
     <Box flexDirection="row" gap={2} flexWrap="wrap">
       {SWITCHES.map(([key, label]) => (
-        <Button key={`switch-${key}`} label={label} plain dimColor={!p[key]} onPress={() => void setPref($, key, !p[key]).catch(() => undefined)}>
+        <Button key={`switch-${key}`} label={label} plain dimColor={!p[key]} onPress={() => void turnSwitch($, key, !p[key]).catch(() => undefined)}>
           <Text dimColor={!p[key]} strikethrough={!p[key]}>
             {label}
           </Text>
@@ -946,7 +958,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
       <Box flexDirection="row" flexWrap="wrap" flexShrink={1} gap={isTerminal ? 2 : 0} {...(isTerminal ? {} : ({ borderStyle: 'round', borderColor: SURFACE.segment, backgroundColor: SURFACE.segment } as const))}>
         {THEMES.map(t => (
           <Box paddingX={isTerminal ? 0 : 1} backgroundColor={!isTerminal && t === theme ? SURFACE.selected : undefined}>
-            <Button key={`theme-${t}`} label={`${d.theme.label}: ${d.theme.names[t]}`} plain onPress={() => void setTheme($, t).catch(() => undefined)}>
+            <Button key={`theme-${t}`} label={`${d.theme.label}: ${d.theme.names[t]}`} plain onPress={() => void pickTheme($, t).catch(() => undefined)}>
               <Text
                 color={isTerminal && t === theme ? 'claude' : undefined}
                 weight={t === theme ? (isTerminal ? 'bold' : 'semibold') : 'regular'}

@@ -158,7 +158,7 @@ test('the Limits card shows the week of Fable under the 5-hour and 7-day windows
   expect(leftOf({ kind: FABLE_KIND, percentUsed: 104 })).toBe(0)
   // The bars, in the card's order: 12% and 30% used, then the 59% of Fable's week that is left.
   const filled = (bar: string) => Math.round((100 * bar.split('█').length - 100) / bar.length)
-  const bars = texts.filter((t): t is string => /^[█░]+$/.test(t ?? '')).slice(-3).map(filled)
+  const bars = texts.slice(at('5 h')).filter((t): t is string => /^[█░]+$/.test(t ?? '')).slice(0, 3).map(filled)
   expect(Math.abs((bars[0] ?? 0) - 12)).toBeLessThan(5)
   expect(Math.abs((bars[1] ?? 0) - 30)).toBeLessThan(5)
   expect(Math.abs((bars[2] ?? 0) - 59)).toBeLessThan(5)

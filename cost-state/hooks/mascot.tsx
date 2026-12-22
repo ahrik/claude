@@ -6,12 +6,12 @@ import type { Mood } from './mascot-art'
 
 /**
  * The mascot beside the prompt, a `Client` with a frame clock of its own: the hooks module
- * hands it a mood and the context's level, and it plays that mood's frames. It holds still
+ * hands it a mood, the context's level, the theme and its chapter, and it plays that mood's frames. It holds still
  * under reduced motion and rests while the window is out of focus. Its cells are drawn at the
  * smallest text size, so it stays small in the apps; the terminal has one size.
  */
 
-export type MascotProps = { mood: Mood; level: Level; theme: ThemeId }
+export type MascotProps = { mood: Mood; level: Level; theme: ThemeId; chapter: number }
 
 type State = { tick: number }
 
@@ -30,7 +30,7 @@ const Mascot: ClientModule<MascotProps, State> = (props, surface) => {
     })
     surface.setState({ tick })
   }
-  const anim = mascotFrames(props.mood, props.level, props.theme)
+  const anim = mascotFrames(props.mood, props.level, props.theme, props.chapter)
   const at = surface.isMotionReduced ? 0 : Math.floor(((surface.state?.tick ?? 0) * STEP_MS) / anim.ms) % anim.frames.length
   const rows = halfBlocks(anim.frames[at] ?? anim.frames[0] ?? [], anim.palette)
   return (

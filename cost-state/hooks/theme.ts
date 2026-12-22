@@ -2,8 +2,11 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Lang, ThemeId } from '../types'
+import { CHAPTERS } from './chapters'
+import { CYBERPUNK } from './cyberpunk'
 import { DICTS } from './i18n'
 import type { Dict } from './i18n'
+import type { GlyphName } from './look'
 import { STAR_WARS } from './star-wars'
 
 /**
@@ -13,8 +16,11 @@ import { STAR_WARS } from './star-wars'
  * is kept in `$.store`.
  */
 
-export const THEMES = ['fantasy', 'starwars'] as const satisfies readonly ThemeId[]
+export const THEMES = ['fantasy', 'starwars', 'cyberpunk'] as const satisfies readonly ThemeId[]
 export const DEFAULT_THEME: ThemeId = 'fantasy'
+
+/** The glyph on the guild's tile in each theme, where the pane draws one; its emoji is the chapter's. */
+export const GUILD_GLYPH: Record<ThemeId, GlyphName> = { fantasy: 'shield', starwars: 'sparkles', cyberpunk: 'bolt' }
 
 export const isTheme = (v: unknown): v is ThemeId => typeof v === 'string' && (THEMES as readonly string[]).includes(v)
 
@@ -49,13 +55,33 @@ export type ThemeWords = Pick<
 
 const lay = (d: Dict, w: ThemeWords): Dict => ({ ...d, ...w, fx: { ...d.fx, ...w.fx } })
 
+const laid = (w: Record<Lang, ThemeWords>): Record<Lang, Dict> => ({
+  en: lay(DICTS.en, w.en),
+  ru: lay(DICTS.ru, w.ru),
+  uz: lay(DICTS.uz, w.uz),
+})
+
 const THEMED: Record<ThemeId, Record<Lang, Dict>> = {
   fantasy: DICTS,
-  starwars: { en: lay(DICTS.en, STAR_WARS.en), ru: lay(DICTS.ru, STAR_WARS.ru), uz: lay(DICTS.uz, STAR_WARS.uz) },
+  starwars: laid(STAR_WARS),
+  cyberpunk: laid(CYBERPUNK),
 }
 
-/** The words of a language, as the theme says them. */
-export const wordsOf = (lang: Lang, theme: ThemeId): Dict => THEMED[theme][lang]
+// The words with a chapter's lines in, once built: the pane asks for them at every redraw.
+const grown = new Map<string, Dict>()
+
+/** The words of a language, as the theme says them in a chapter: its lines and those of the ones before it. */
+export function wordsOf(lang: Lang, theme: ThemeId, chapter = 0): Dict {
+  const d = THEMED[theme][lang]
+  if (chapter <= 0) return d
+  const key = `${theme}:${lang}:${chapter}`
+  const kept = grown.get(key)
+  if (kept) return kept
+  const open = CHAPTERS[theme][lang].slice(0, chapter + 1)
+  const words = { ...d, wait: [...d.wait, ...open.flatMap(c => c.wait)], think: [...d.think, ...open.flatMap(c => c.think)] }
+  grown.set(key, words)
+  return words
+}
 
 // ---------- the person's choice ----------
 

@@ -12,7 +12,7 @@ you have spent over all sessions. At the bottom of the pane lives the **guild**:
 better armor as their ranks grow.
 
 The pane speaks English by default, and Russian or Uzbek at the press of a button. The guild can change its theme too:
-fantasy, or [Star Wars](#themes-fantasy-or-star-wars).
+fantasy, [Star Wars or cyberpunk](#themes-fantasy-star-wars-or-cyberpunk), each growing in [chapters](#chapters-a-theme-that-grows).
 
 **Contents**
 
@@ -30,7 +30,8 @@ fantasy, or [Star Wars](#themes-fantasy-or-star-wars).
   - [Mana: when the context runs low](#mana-when-the-context-runs-low)
   - [Envoys: sessions of their own](#envoys-sessions-of-their-own)
   - [In the terminal](#in-the-terminal)
-  - [Themes: fantasy or Star Wars](#themes-fantasy-or-star-wars)
+  - [Themes: fantasy, Star Wars or cyberpunk](#themes-fantasy-star-wars-or-cyberpunk)
+  - [Chapters: a theme that grows](#chapters-a-theme-that-grows)
 - [Alarms](#alarms)
   - [What raises an alarm](#what-raises-an-alarm) · [How it shows](#how-it-shows) · [Sound, mascot, notifications](#sound-mascot-notifications) · [A rehearsal: `/spend demo`](#a-rehearsal-spend-demo)
 - [Languages](#languages)
@@ -125,7 +126,7 @@ its status, `💰 $6.84 · context 48%`.
 
 **`/spend`** does what the button does: it shows the pane if it is hidden and hides it if it is shown.
 `/spend lang en|ru|uz` switches the language (see [Languages](#languages)).
-`/spend theme fantasy|starwars` changes the guild's theme (see [Themes](#themes-fantasy-or-star-wars)).
+`/spend theme fantasy|starwars|cyberpunk` changes the guild's theme (see [Themes](#themes-fantasy-star-wars-or-cyberpunk)).
 `/spend tips reset` brings back the tips you hid (see [Tips](#tips)).
 `/spend order reset` puts the cards back in their first order (see [Reordering the cards](#the-pane-section-by-section)).
 `/spend sound on|off`, `/spend mascot on|off`, `/spend notify on|off` and `/spend demo` set up the
@@ -630,37 +631,71 @@ mark, its ⚡ count and timer and a state icon on the right, and under it a litt
 while the hero works, a full green line at the finish, a line broken by ╳ for a fall, dots while it waits. Bars are
 drawn with block characters.
 
-### Themes: fantasy or Star Wars
+### Themes: fantasy, Star Wars or cyberpunk
 
 The guild is a fantasy one until you pick another theme. In **Star Wars** it becomes a **squadron**, with sprites,
 ranks, titles and lines of its own, in all three languages; the mascot by the prompt becomes a little Jedi whose
-lightsaber turns from blue to red as the context fills.
+lightsaber turns from blue to red as the context fills. In **Cyberpunk** it becomes a **syndicate** under the neon, and
+the mascot a runner in a visor with a blade of light that does the same.
 
 <p align="center">
   <img src="docs/images/star-wars.png" width="640" alt="The ten Star Wars sprites, each in the six ranks">
 </p>
 
+<p align="center">
+  <img src="docs/images/cyberpunk.png" width="640" alt="The ten cyberpunk sprites, each in the six ranks">
+</p>
+
 To switch:
 
-- press **Fantasy** or **Star Wars** beside **🎭 Theme** at the bottom of the pane, or
-- type `/spend theme starwars` or `/spend theme fantasy`.
+- press **Fantasy**, **Star Wars** or **Cyberpunk** beside **🎭 Theme** at the bottom of the pane, or
+- type `/spend theme starwars`, `/spend theme cyberpunk` or `/spend theme fantasy`.
 
 The choice is kept: later sessions open in the theme you picked last.
 
-| Hero | Fantasy | Star Wars | Terminal |
-|---|---|---|---|
-| Claude | wizard | Jedi master in an orange robe | 🧘 |
-| `Explore` | scout | astromech droid | 📡 |
-| `Plan` | navigator | pilot | 🚀 |
-| `general-purpose` | robot | protocol droid | 🤖 |
-| `claude` | knight | trooper | 🪖 |
-| Teammates | alien | small green elder | 👽 |
-| Envoys | bard | princess with the plans | 👸 |
-| Any other type | rogue, bard, monk or dragon | bounty hunter, princess, furry co-pilot or dark lord | 🎯 👸 🐻 🌑 |
+| Hero | Fantasy | Star Wars | In the terminal | Cyberpunk | In the terminal |
+|---|---|---|---|---|---|
+| Claude | wizard | Jedi master in an orange robe | 🧘 | netrunner in an orange jacket | 😎 |
+| `Explore` | scout | astromech droid | 📡 | drone | 🛸 |
+| `Plan` | navigator | pilot | 🚀 | fixer with a map of light | 💼 |
+| `general-purpose` | robot | protocol droid | 🤖 | android | 🤖 |
+| `claude` | knight | trooper | 🪖 | street samurai | 🥷 |
+| Teammates | alien | small green elder | 👽 | stray AI | 👻 |
+| Envoys | bard | princess with the plans | 👸 | courier with a chip | 🛵 |
+| Any other type | rogue, bard, monk or dragon | bounty hunter, princess, furry co-pilot or dark lord | 🎯 👸 🐻 🌑 | hacker, courier, street surgeon or corporate mech | 💻 🛵 💉 🦾 |
 
-Ranks go *youngling · padawan · knight · guardian · master · chosen one*, titles *captain · commander · general ·
-senator · my Emperor*, at the same counts and sums as in the fantasy theme, and mana is **the Force**. The theme changes
-only the guild, the mascot and the context alarms' words; the cards look the same in both.
+| | Star Wars | Cyberpunk |
+|---|---|---|
+| Ranks | youngling · padawan · knight · guardian · master · chosen one | rookie · runner · operative · chromed · ace · legend |
+| Titles | captain · commander · general · senator · my Emperor | choom · client · fixer · director · boss of the city |
+| Mana | the Force | the neurolink's charge |
+
+Ranks and titles come at the same counts and sums in every theme. The theme changes only the guild, the mascot and the
+context alarms' words; the cards look the same in all of them.
+
+### Chapters: a theme that grows
+
+Each theme has five chapters and moves through them with the work done while you wear it, across sessions. A tool call,
+Claude's or a helper's, earns **1** point of experience, and a finished turn of Claude's **5**. Money earns none. Every
+theme counts its own points and starts from the first chapter.
+
+| Chapter | From | Fantasy | Star Wars | Cyberpunk |
+|---|---|---|---|---|
+| 1 | 0 | 🛡 Roadside tavern | 🌌 A distant outpost | 🌃 Neon basement |
+| 2 | 100 | 🏰 A castle of our own | 🪐 The hidden base | 📡 A channel of our own |
+| 3 | 500 | 🤴 The royal court | 🚀 The fleet | 🏙 Skyscraper rooftop |
+| 4 | 1500 | 🔮 The tower of mages | 🏛 The council of masters | 🧠 The corporate core |
+| 5 | 5000 | 🐲 The age of legends | 🌟 Balance of the Force | 👑 The city is ours |
+
+A new chapter brings:
+
+- **a new home**: its name stands beside the guild's, with a sign of its own in the terminal;
+- **new lines** for Claude, waiting and thinking, on top of the ones it had;
+- **a new piece of attire** for the mascot: a trimmed hem, a belt, a cape, and last a shining staff or hilt.
+
+It opens with confetti, a cheering mascot, a toast with its name and, if sounds are on, a fanfare. The line under
+**🎭 Theme** at the bottom of the pane shows the chapter and the points to the next one, as in *Chapter 2 · A castle of
+our own 240/500*. A chapter once opened is never lost.
 
 ## Alarms
 
@@ -735,7 +770,7 @@ Toasts, the bar line and notifications work there too.
 ### A rehearsal: `/spend demo`
 
 `/spend demo` plays every alarm in about 30 seconds on made-up figures: the context climbing to 95%, the 5-hour limit
-to 93%, the cache going cold, a costly request, a level-up, a new title, and a compaction. Then the pane goes back to
+to 93%, the cache going cold, a costly request, a level-up, a new title, a new chapter (it earns no experience), and a compaction. Then the pane goes back to
 the real figures. The rehearsal schedules no reset note, since its limit is not real.
 
 ## Languages
@@ -769,6 +804,7 @@ The plugin keeps a few things in its own local storage in Claude Code:
 - how many times each skill has run in all sessions;
 - whether you want the pane shown;
 - the language and the guild's theme you picked;
+- the experience earned in each theme, which opens its chapters;
 - whether sounds, the mascot and alarm notifications are on;
 - which cards are folded, and the order of the cards;
 - the tips you hid.

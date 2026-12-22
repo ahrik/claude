@@ -1,9 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, RenderInput, SessionUsage, SessionMeasureInput } from 'claude-code'
 
-import type { CardId, FinderPick, Lang, SkillEntry, SkillScope, SkillUse, Stats, TipId, Totals } from '../types'
+import type { CardId, FinderPick, Lang, SkillEntry, SkillScope, SkillUse, Stats, ThemeId, TipId, Totals } from '../types'
 import { addFx, checkAlerts, checkTurnCost, loadPrefs, noteSurface, playing, readAlerts, readPrefs, resetWhen, setPref } from './alerts'
 import type { Before } from './alerts'
+import { CHAPTER_FROM, chapterIndex, chapterOf, gainXp, loadXp, nextChapterAt, readXp, XP } from './chapters'
 import { compactNow, compactWithFocus, noteTurnDone, noteTurnStart, pressClear, readActions, stopTurn } from './actions'
 import { crewAnswered, crewPrompt, crewRow, crewStart, crewTool, crewToolDone, crewTurnDone, crewWake, renderCrew } from './crew'
 import { loadFolded, readFolded, toggleFold } from './fold'
@@ -13,7 +14,7 @@ import { cacheSvg, coinsSvg, CTX_AT, levelOf, levelRank, LIMIT_AT, runeSvg } fro
 import { APPLE, levelTone, ringSvg, SURFACE } from './look'
 import type { Level } from './fx'
 import { moodOf, MASCOT_H, MASCOT_W } from './mascot-art'
-import { asLang, DEFAULT_LANG, DICTS, isLang, LANG_KEY, LANGS } from './i18n'
+import { asLang, DEFAULT_LANG, DICTS, fill, isLang, LANG_KEY, LANGS } from './i18n'
 import { isTheme, loadTheme, readTheme, setTheme, THEMES, wordsOf } from './theme'
 import { GROUPS, isGroupOpen, loadCatalog, readCatalog, runSkill, setSkillOn, toggleGroup } from './skills'
 import { findForProject, installPick, readFinder, reloadPlugins } from './finder'
@@ -65,9 +66,26 @@ const stats = atom({ plugin: 'cost-stats', key: 'stats' } as const, initial, {
 // The language the pane speaks; read from $.store when the session starts, set by the control.
 const lang = atom({ plugin: 'cost-stats', key: 'lang' } as const, DEFAULT_LANG)
 
-/** The words of the pane's language now, as the guild's theme says them. */
+/** The words of the pane's language now, as the guild's theme says them in its chapter. */
 async function dictNow($: EngineInterface) {
-  return wordsOf(asLang(await read($, lang).catch(() => DEFAULT_LANG)), await readTheme($))
+  const theme = await readTheme($)
+  return wordsOf(asLang(await read($, lang).catch(() => DEFAULT_LANG)), theme, chapterIndex((await readXp($))[theme]))
+}
+
+/** A chapter opens: confetti, a cheering mascot, a fanfare, and its name in a toast. */
+async function openChapter($: EngineInterface, theme: ThemeId, chapter: number) {
+  const { name } = chapterOf(theme, asLang(await read($, lang).catch(() => DEFAULT_LANG)), chapter)
+  $.ui.toast(fill((await dictNow($)).chapter.opened, chapter + 1).replace('{s}', name))
+  await addFx($, { kind: 'chapter', hero: 'main' })
+}
+
+/** The theme worn now earns experience; never holds anything up, never fails. */
+function earn($: EngineInterface, points: number) {
+  void (async () => {
+    const theme = await readTheme($)
+    const opened = await gainXp($, theme, points)
+    if (opened !== undefined) await openChapter($, theme, opened)
+  })().catch(() => undefined)
 }
 
 // ---------- formatting ----------
@@ -240,6 +258,11 @@ async function rehearse($: EngineInterface) {
     () => addFx($, { kind: 'coins' }),
     () => addFx($, { kind: 'levelUp', hero: 'main' }),
     () => addFx($, { kind: 'promote', hero: 'main' }),
+    // The next chapter's opening, or the last one's again; no experience is earned.
+    async () => {
+      const theme = await readTheme($)
+      await openChapter($, theme, Math.min(chapterIndex((await readXp($))[theme]) + 1, CHAPTER_FROM.length - 1))
+    },
     () => fake({ ctxPercent: 18, rateLimits: limit(10) }),
   ]
   for (const step of steps) {
@@ -315,7 +338,7 @@ async function togglePane($: EngineInterface) {
 // ---------- the language, kept across sessions ----------
 
 const registerCommand = ($: EngineInterface, d: Dict) =>
-  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | theme fantasy|starwars | sound|mascot|notify on|off | tips reset | order reset | demo]' }).catch(() => undefined)
+  $.command.register({ name: 'spend', description: d.command, argumentHint: '[lang en|ru|uz | theme fantasy|starwars|cyberpunk | sound|mascot|notify on|off | tips reset | order reset | demo]' }).catch(() => undefined)
 
 /** Speaks `to` from now on, in this session and the next ones: the pane, its title, the band, `/spend`. */
 async function setLang($: EngineInterface, to: Lang) {
@@ -358,6 +381,7 @@ export const register: Register = on => {
     const wanted = (await $.store.get('isPaneWanted').catch(() => undefined)) !== false
     await update($, isPaneWanted, () => wanted)
     await loadTheme($).catch(() => undefined)
+    await loadXp($).catch(() => undefined)
     await loadPrefs($).catch(() => undefined)
     await loadFolded($).catch(() => undefined)
     await loadOrder($).catch(() => undefined)
@@ -494,6 +518,7 @@ export const register: Register = on => {
     }))
       .then(() => bump($, { toolCalls: 1 }))
       .catch(() => undefined)
+    earn($, XP.tool)
     void noteTipTool($, e.tool, (e as { agentId?: string }).agentId).catch(() => undefined)
     const t = crewTool($, e as unknown as Record<string, unknown> & { agentId?: string })
     const ran = await next(e)
@@ -555,6 +580,7 @@ export const register: Register = on => {
         : s.tokens,
     }))
     await bump($, { turns: isMain ? 1 : 0, outputTokens: u?.output_tokens ?? 0 })
+    if (isMain) earn($, XP.turn)
     if (isMain) {
       const fresh = await $.session.usage()
       await measure($, fresh)
@@ -579,11 +605,13 @@ export const register: Register = on => {
     const { Box, Client } = els
     const a = await readAlerts($)
     const now = await $.clock.now().catch(() => 0)
-    const isCheering = playing(a, now).some(ev => ev.kind === 'promote' || ev.kind === 'restore' || (ev.kind === 'levelUp' && ev.hero === 'main'))
+    const isCheering = playing(a, now).some(ev => ev.kind === 'promote' || ev.kind === 'chapter' || ev.kind === 'restore' || (ev.kind === 'levelUp' && ev.hero === 'main'))
     const mood = moodOf({ isWorking: room.isWorking === true, level: a.ctx, isCheering })
+    const theme = await readTheme($)
+    const chapter = chapterIndex((await readXp($))[theme])
     return (
       <Box position="absolute" anchor="above" right={1} width={MASCOT_W} height={MASCOT_H / 2}>
-        <Client key="mascot" module="./mascot.tsx" props={{ mood, level: a.ctx, theme: await readTheme($) }} width={MASCOT_W} height={MASCOT_H / 2} />
+        <Client key="mascot" module="./mascot.tsx" props={{ mood, level: a.ctx, theme, chapter }} width={MASCOT_W} height={MASCOT_H / 2} />
       </Box>
     )
   }).catch(($, e, next) => next(e))
@@ -615,7 +643,10 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const isDrawn = !isTerminal && Svg !== undefined
   const spoken = asLang(await read($, lang))
   const theme = await readTheme($)
-  const d = wordsOf(spoken, theme)
+  const xp = (await readXp($))[theme]
+  const chapterAt = chapterIndex(xp)
+  const chapter = chapterOf(theme, spoken, chapterAt)
+  const d = wordsOf(spoken, theme, chapterAt)
   const u = d.unit
   const cols = Math.max(20, (e.props as { bodyColumns?: number }).bodyColumns ?? e.viewport?.columns ?? 32)
   const placement = (e.props as { placement?: string }).placement
@@ -628,7 +659,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const bodyRows = scroll?.bodyRows ?? 0
   const isPinned = layout !== 'flow' && bodyRows > 0
   // A pinned crew keeps to half the pane at most, so the stats keep room to show.
-  const crew = await renderCrew($, e, d, theme, cols, false, isPinned ? Math.floor(bodyRows / 2) : undefined)
+  const crew = await renderCrew($, e, d, theme, chapter, cols, false, isPinned ? Math.floor(bodyRows / 2) : undefined)
   const skills = Object.entries(await read($, skillsUsed)).sort((a, b) => b[1].n - a[1].n)
   const topSkill = skills[0]
   const topTools = Object.entries(s.tools)
@@ -912,7 +943,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
   const themeRow = (
     <Box flexDirection="row" gap={isTerminal ? 2 : 1} flexWrap="wrap" alignItems="center">
       <Text dimColor>{d.theme.label}</Text>
-      <Box flexDirection="row" gap={isTerminal ? 2 : 0} {...(isTerminal ? {} : ({ borderStyle: 'round', borderColor: SURFACE.segment, backgroundColor: SURFACE.segment } as const))}>
+      <Box flexDirection="row" flexWrap="wrap" flexShrink={1} gap={isTerminal ? 2 : 0} {...(isTerminal ? {} : ({ borderStyle: 'round', borderColor: SURFACE.segment, backgroundColor: SURFACE.segment } as const))}>
         {THEMES.map(t => (
           <Box paddingX={isTerminal ? 0 : 1} backgroundColor={!isTerminal && t === theme ? SURFACE.selected : undefined}>
             <Button key={`theme-${t}`} label={`${d.theme.label}: ${d.theme.names[t]}`} plain onPress={() => void setTheme($, t).catch(() => undefined)}>
@@ -928,6 +959,27 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
           </Box>
         ))}
       </Box>
+    </Box>
+  )
+
+  // The theme's chapter, and how far the next one is.
+  const nextAt = nextChapterAt(xp)
+  const chapterFrom = CHAPTER_FROM[chapterAt] ?? 0
+  const chapterRow = (
+    <Box flexDirection="row" gap={1} alignItems="center">
+      <Box flexShrink={1}>
+        <Text dimColor size={isTerminal ? undefined : 'footnote'} wrap="truncate-end">
+          {`${chapter.sign} ${fill(d.chapter.nth, { n: chapterAt + 1 })} · ${chapter.name}`}
+        </Text>
+      </Box>
+      {nextAt === undefined ? null : (
+        <Box flexDirection="row" flexShrink={0} gap={1} alignItems="center">
+          <Meter percent={((xp - chapterFrom) / (nextAt - chapterFrom)) * 100} width={6} color={isTerminal ? 'claude' : APPLE.purple} />
+          <Text dimColor tabular size={isTerminal ? undefined : 'footnote'}>
+            {`${xp}/${nextAt}`}
+          </Text>
+        </Box>
+      )}
     </Box>
   )
 
@@ -1501,6 +1553,7 @@ async function drawPane($: EngineInterface, e: RenderInput, layout: Layout) {
 
       {switchesRow}
       {themeRow}
+      {chapterRow}
 
       <Box flexDirection="row" justifyContent={isTerminal ? 'flex-start' : 'center'}>
         <Text dimColor size="caption">

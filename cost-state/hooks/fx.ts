@@ -469,7 +469,7 @@ export type CacheState = 'warm' | 'fading' | 'cold'
  */
 export function cacheSvg(state: CacheState, isFreezing = false) {
   // A flame is light, not a thing: no side, only a glow from its heart.
-  const heart = `<ellipse cx="5" cy="7" rx="2.6" ry="2.4" fill="#fff3b0" fill-opacity="0.35" shape-rendering="geometricPrecision">${pulse(1, 0.4, 0.9)}</ellipse>`
+  const heart = `<ellipse cx="5" cy="7" rx="2.6" ry="2.4" fill="#fff3b0" fill-opacity="0.22" shape-rendering="geometricPrecision">${pulse(1, 0.4, 0.9)}</ellipse>`
   const flame = flipbook(FLAME_FRAMES.map(f => cells(f, FLAME, 1, 0)), 0.45) + heart
   if (state === 'warm') return doc(10, 10, flame)
   if (state === 'fading') {
@@ -501,7 +501,9 @@ export function cacheSvg(state: CacheState, isFreezing = false) {
     `<animate attributeName="x" values="5;0" begin="0.3s" dur="0.6s" fill="freeze"/><animate attributeName="y" values="5;0" begin="0.3s" dur="0.6s" fill="freeze"/>` +
     `<animate attributeName="width" values="0;10" begin="0.3s" dur="0.6s" fill="freeze"/><animate attributeName="height" values="0;10" begin="0.3s" dur="0.6s" fill="freeze"/>` +
     `<animate attributeName="opacity" values="1;0" begin="0.3s" dur="0.6s" fill="freeze"/></rect>`
-  return doc(10, 10, dying + grow + ring + glint)
+  // Grown, it is the crystal the cold cache shows from then on, its depth and all.
+  const whole = `<g opacity="0"><set attributeName="opacity" to="1" begin="0.75s" fill="freeze"/>${relief(SNOWFLAKE, ICE, 0.5, 0.5, { depth: 0.5 })}</g>`
+  return doc(10, 10, dying + grow + whole + ring + glint)
 }
 
 // ---------- one-shots for the guild's sprites (in the sprites' own units) ----------

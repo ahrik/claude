@@ -392,7 +392,7 @@ export async function renderCrew(
   const done = c.agents.filter(hero => hero.status === 'completed').length
   const laneW = Math.max(6, Math.min(14, Math.floor(cols / 3)))
   const withSprites = !isTerminal && Svg !== undefined
-  const hpW = Math.max(4, Math.min(8, Math.floor((withSprites ? cols - 2 : cols) / 6)))
+  const hpW = withSprites ? Math.max(4, Math.min(7, Math.floor((cols - 1) / 6))) : Math.max(4, Math.min(8, Math.floor(cols / 6)))
 
   // Every hero is one gap and two one-line rows, so the section's height is known before drawing.
   const rows = 1 + heroes.length * 3 + (extra > 0 ? 1 : 0)
@@ -475,8 +475,8 @@ export async function renderCrew(
         if (withSprites && Svg) {
           return (
             <Box flexDirection="row" gap={1}>
-              {/* The sprite stands as tall as the gap and the two rows: 44 px on every desktop type size. */}
-              <Box flexShrink={0} width={7} height={3} justifyContent="center" alignItems="center">
+              {/* The sprite stands as tall as the gap and the two rows; its margins are empty, so six columns hold its 44 px. */}
+              <Box flexShrink={0} width={6} height={3} justifyContent="center" alignItems="center">
                 <Svg
                   source={spriteOf(hero, isMain, isFalling, isLevelUp, theme)}
                   alt={`${name}, ${rankName}: ${d.statusWord[hero.status]}`}
@@ -494,7 +494,7 @@ export async function renderCrew(
                         {name}
                       </Text>
                     </Box>
-                    <Box flexShrink={4}>
+                    <Box flexShrink={1000}>
                       <Text dimColor size="footnote" wrap="truncate-end">
                         {rank}
                       </Text>

@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Lang, ThemeId } from '../types'
+import { CHAPTERS } from './chapters'
 import { CYBERPUNK } from './cyberpunk'
 import { DICTS } from './i18n'
 import type { Dict } from './i18n'
@@ -18,12 +19,8 @@ import { STAR_WARS } from './star-wars'
 export const THEMES = ['fantasy', 'starwars', 'cyberpunk'] as const satisfies readonly ThemeId[]
 export const DEFAULT_THEME: ThemeId = 'fantasy'
 
-/** The guild's sign in each theme: its emoji, and the glyph on its tile where the pane draws one. */
-export const SIGNS: Record<ThemeId, { emoji: string; glyph: GlyphName }> = {
-  fantasy: { emoji: '🛡', glyph: 'shield' },
-  starwars: { emoji: '🌌', glyph: 'sparkles' },
-  cyberpunk: { emoji: '🌃', glyph: 'bolt' },
-}
+/** The glyph on the guild's tile in each theme, where the pane draws one; its emoji is the chapter's. */
+export const GUILD_GLYPH: Record<ThemeId, GlyphName> = { fantasy: 'shield', starwars: 'sparkles', cyberpunk: 'bolt' }
 
 export const isTheme = (v: unknown): v is ThemeId => typeof v === 'string' && (THEMES as readonly string[]).includes(v)
 
@@ -70,8 +67,21 @@ const THEMED: Record<ThemeId, Record<Lang, Dict>> = {
   cyberpunk: laid(CYBERPUNK),
 }
 
-/** The words of a language, as the theme says them. */
-export const wordsOf = (lang: Lang, theme: ThemeId): Dict => THEMED[theme][lang]
+// The words with a chapter's lines in, once built: the pane asks for them at every redraw.
+const grown = new Map<string, Dict>()
+
+/** The words of a language, as the theme says them in a chapter: its lines and those of the ones before it. */
+export function wordsOf(lang: Lang, theme: ThemeId, chapter = 0): Dict {
+  const d = THEMED[theme][lang]
+  if (chapter <= 0) return d
+  const key = `${theme}:${lang}:${chapter}`
+  const kept = grown.get(key)
+  if (kept) return kept
+  const open = CHAPTERS[theme][lang].slice(0, chapter + 1)
+  const words = { ...d, wait: [...d.wait, ...open.flatMap(c => c.wait)], think: [...d.think, ...open.flatMap(c => c.think)] }
+  grown.set(key, words)
+  return words
+}
 
 // ---------- the person's choice ----------
 

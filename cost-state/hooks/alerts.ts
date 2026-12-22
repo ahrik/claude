@@ -10,7 +10,7 @@ import { titleIndex } from './lines'
  * The pane's alarms: how alarming the context and each rate limit are, said once as they climb
  * (a toast at warn; a line on the bar, a notification and a sound at critical) and taken back
  * as they fall; and the one-shot animations the guild and the cards play: a level-up, a fall,
- * a promotion, a costly request, the cache going cold, the mana coming back.
+ * a promotion, a theme's new chapter, a costly request, the cache going cold, the mana coming back.
  */
 
 
@@ -47,6 +47,7 @@ export const FX_MS: Record<FxKind, number> = {
   coins: 1800,
   freeze: 1600,
   restore: 2200,
+  chapter: 3000,
 }
 
 const CUE: Record<FxKind, string> = {
@@ -56,6 +57,7 @@ const CUE: Record<FxKind, string> = {
   coins: 'coins',
   freeze: 'freeze',
   restore: 'restore',
+  chapter: 'fanfare',
 }
 
 /** The one-shots still playing at `now`, of a kind and for a hero when given. */

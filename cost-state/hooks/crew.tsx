@@ -3,13 +3,14 @@ import type { AgentInfo, EngineInterface, RenderInput } from 'claude-code'
 
 import type { Crew, Hero, HeroStatus, ThemeId } from '../types'
 import { addFx, playing, readAlerts } from './alerts'
+import type { Chapter } from './chapters'
 import { confettiSvg, fallSvg, levelUpFx, withFx } from './fx'
 import { fill, say, VERB } from './i18n'
 import type { Dict } from './i18n'
 import { APPLE, levelTone } from './look'
 import { heroLine, rankIndex, rankMark, rankOf, thinkLine, titleIndex, waitLine } from './lines'
 import { emojiOf, ENVOY, spriteSvg } from './sprites'
-import { SIGNS } from './theme'
+import { GUILD_GLYPH } from './theme'
 import { kit, levelColor, short } from './ui'
 
 const initial: Crew = {
@@ -351,7 +352,7 @@ const spriteOf = (hero: Hero, isMain: boolean, isFalling: boolean, isLevelUp: bo
  * The crew section drawn at the bottom of the cost pane: a header, then each hero in a gap
  * and two rows, and the rows it takes. Off the terminal each hero is a pixel sprite in motion
  * beside its rows; the terminal shows its emoji and a little race track. Its words are `d`'s,
- * its sprites and emoji `theme`'s.
+ * its sprites and emoji `theme`'s, its sign and home `chapter`'s.
  * `maxRows`, when given, caps the heroes shown so the section and its frame fit in it.
  */
 export async function renderCrew(
@@ -359,6 +360,7 @@ export async function renderCrew(
   e: RenderInput,
   d: Dict,
   theme: ThemeId,
+  chapter: Chapter,
   cols: number,
   isWorkingNow: boolean,
   maxRows?: number,
@@ -369,7 +371,7 @@ export async function renderCrew(
   const fx = await readAlerts($).catch(() => undefined)
   const now = await $.clock.now().catch(() => c.now)
   const fxOf = (id: string) => (fx ? playing(fx, now, undefined, id).map(ev => ev.kind) : [])
-  const isPromoted = fx ? playing(fx, now, 'promote').length > 0 : false
+  const isPromoted = fx ? playing(fx, now).some(ev => ev.kind === 'promote' || ev.kind === 'chapter') : false
 
   const mainHero: Hero = {
     id: 'main',
@@ -390,12 +392,11 @@ export async function renderCrew(
   const done = c.agents.filter(hero => hero.status === 'completed').length
   const laneW = Math.max(6, Math.min(14, Math.floor(cols / 3)))
   const hpW = Math.max(4, Math.min(8, Math.floor(cols / 6)))
-  const sign = SIGNS[theme]
   const withSprites = !isTerminal && Svg !== undefined
 
   // Every hero is one gap and two one-line rows, so the section's height is known before drawing.
   const rows = 1 + heroes.length * 3 + (extra > 0 ? 1 : 0)
-  // A promotion's confetti and crown, over the header and the first hero.
+  // A promotion's or a new chapter's confetti and crown, over the header and the first hero.
   const confettiW = Math.max(10, cols - 4)
   const confetti =
     isPromoted && withSprites && Svg ? (
@@ -408,9 +409,16 @@ export async function renderCrew(
       {confetti}
       {withSprites ? (
         <Box flexDirection="row" justifyContent="space-between">
-          <Box flexDirection="row" gap={1} alignItems="center">
-            <Tile icon={sign.emoji} tint="purple" glyph={sign.glyph} />
-            <Text weight="semibold">{d.guild}</Text>
+          <Box flexDirection="row" gap={1} alignItems="center" flexShrink={1}>
+            <Tile icon={chapter.sign} tint="purple" glyph={GUILD_GLYPH[theme]} />
+            <Box flexShrink={0}>
+              <Text weight="semibold">{d.guild}</Text>
+            </Box>
+            <Box flexShrink={1}>
+              <Text dimColor size="footnote" wrap="truncate-end">
+                {chapter.name}
+              </Text>
+            </Box>
           </Box>
           <Box flexDirection="row" gap={1} flexShrink={0}>
             {inPlay > 0 && (
@@ -427,9 +435,18 @@ export async function renderCrew(
         </Box>
       ) : (
         <Box flexDirection="row" justifyContent="space-between">
-          <Text weight="bold" color="claude">
-            {sign.emoji} {d.guild}
-          </Text>
+          <Box flexDirection="row" gap={1} flexShrink={1}>
+            <Box flexShrink={0}>
+              <Text weight="bold" color="claude">
+                {chapter.sign} {d.guild}
+              </Text>
+            </Box>
+            <Box flexShrink={1}>
+              <Text dimColor wrap="truncate-end">
+                {chapter.name}
+              </Text>
+            </Box>
+          </Box>
           <Box flexDirection="row" gap={1} flexShrink={0}>
             {inPlay > 0 && <Text color="claude">⚔ {fill(d.onQuest, inPlay)}</Text>}
             {done > 0 && <Text color="success">🏆 {done}</Text>}

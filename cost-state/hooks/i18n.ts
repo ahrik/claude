@@ -123,6 +123,8 @@ export type Dict = {
   order: { toggle: string; up: string; down: string; reset: string; resetDone: string }
   /** The guild's theme: the control's word, each theme's name, `/spend theme`'s answers; `{s}` a theme's name. */
   theme: { label: string; names: Record<ThemeId, string>; set: string; usage: string }
+  /** A theme's chapter: its number `{n}`, and the toast as it opens, `{s}` its name. */
+  chapter: { nth: string; opened: string }
   estimate: string
   unknownPrice: string
 
@@ -361,6 +363,7 @@ const en: Dict = {
     set: 'Theme: {s}.',
     usage: 'Usage: /spend theme fantasy|starwars|cyberpunk',
   },
+  chapter: { nth: 'Chapter {n}', opened: '📖 Chapter {n}: {s}' },
   estimate: 'An estimate from list prices, not a bill.',
   unknownPrice: ' One model has no known price.',
 
@@ -708,6 +711,7 @@ const ru: Dict = {
     set: 'Тема: {s}.',
     usage: 'Использование: /spend theme fantasy|starwars|cyberpunk',
   },
+  chapter: { nth: 'Глава {n}', opened: '📖 Глава {n}: {s}' },
   estimate: 'Оценка по прайсу, не счёт.',
   unknownPrice: ' Есть модель без цены.',
 
@@ -1056,6 +1060,7 @@ const uz: Dict = {
     set: 'Mavzu: {s}.',
     usage: 'Foydalanish: /spend theme fantasy|starwars|cyberpunk',
   },
+  chapter: { nth: '{n}-bob', opened: '📖 {n}-bob: {s}' },
   estimate: 'Narxlar boʻyicha taxmin, hisob emas.',
   unknownPrice: ' Narxi nomaʼlum model bor.',
 

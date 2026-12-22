@@ -4,6 +4,9 @@ export type Lang = 'en' | 'ru' | 'uz'
 /** The guild's theme: its own fantasy, Star Wars, or cyberpunk. */
 export type ThemeId = 'fantasy' | 'starwars' | 'cyberpunk'
 
+/** The experience earned in each theme, across sessions: it opens the theme's chapters. */
+export type ThemeXp = Record<ThemeId, number>
+
 export type Totals = {
   usd: number
   turns: number
@@ -94,7 +97,7 @@ export type Crew = {
 export type Level = 'calm' | 'notice' | 'warn' | 'critical'
 
 /** A one-shot animation: it plays once as it mounts and is drawn for its few seconds. */
-export type FxKind = 'levelUp' | 'fall' | 'promote' | 'coins' | 'freeze' | 'restore'
+export type FxKind = 'levelUp' | 'fall' | 'promote' | 'coins' | 'freeze' | 'restore' | 'chapter'
 
 export type FxEvent = {
   id: string
@@ -302,6 +305,6 @@ export type TipsState = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; theme: ThemeId; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; order: Shaped<CardOrder>; catalog: Shaped<Catalog>; tips: Shaped<TipsState>; finder: Shaped<Finder>; curated: Shaped<Curated>; plan: Shaped<PlanLimits> }
+    'cost-stats': { stats: Shaped<Stats>; crew: Shaped<Crew>; isPaneWanted: boolean; skills: Shaped<Record<string, SkillUse>>; lang: Lang; theme: ThemeId; themeXp: Shaped<ThemeXp>; alerts: Shaped<Alerts>; prefs: Shaped<FxPrefs>; update: Shaped<UpdateState>; actions: Shaped<Actions>; folded: Shaped<Folded>; order: Shaped<CardOrder>; catalog: Shaped<Catalog>; tips: Shaped<TipsState>; finder: Shaped<Finder>; curated: Shaped<Curated>; plan: Shaped<PlanLimits> }
   }
 }

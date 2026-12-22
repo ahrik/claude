@@ -70,14 +70,30 @@ const BASE: Record<string, string> = {
   x: '#ffffff', // white
 }
 
+/** A cell to change: `[x, y, letter]`, in the body's own coordinates. */
+type Cell = [number, number, string]
+
+/** The colors of what the chapters add: the hem's trim, the belt, the cape, the staff's or hilt's shine. */
+type Attire = Record<'t' | 'l' | 'm' | 's', string>
+
+/** What each chapter after the first adds, over those before it; the staff and the hilts share column 7. */
+const PIECES: readonly Cell[][] = [
+  [[1, 7, 't'], [2, 7, 't'], [3, 7, 't'], [4, 7, 't'], [5, 7, 't']],
+  [[1, 6, 'l'], [2, 6, 'l'], [3, 6, 's'], [4, 6, 'l'], [5, 6, 'l']],
+  [[0, 7, 'm'], [6, 7, 'm'], [0, 8, 'm'], [6, 8, 'm']],
+  [[7, 5, 's'], [7, 6, 's'], [6, 4, 's']],
+]
+
 /**
  * Each theme's mascot: its body, the colors it wears that the wizard does not, and the cell that
- * glints as it casts (the hat's star, or the blade's tip).
+ * glints as it casts (the hat's star, or the blade's tip), and its attire's colors.
  */
-const LOOKS: Record<ThemeId, { body: readonly string[]; colors: Record<string, string>; glint: [number, number, string] }> = {
-  fantasy: { body: WIZARD, colors: {}, glint: [3, 0, 'x'] },
-  starwars: { body: JEDI, colors: { H: '#7a5230', B: '#9aa4b1' }, glint: [7, 0, 'x'] },
-  cyberpunk: { body: RUNNER, colors: { H: '#ff4fd8', V: '#5ee0ff', y: '#e8ff3b', K: '#3a3448', B: '#8792a6' }, glint: [7, 0, 'x'] },
+type Look = { body: readonly string[]; colors: Record<string, string>; glint: Cell; attire: Attire }
+
+const LOOKS: Record<ThemeId, Look> = {
+  fantasy: { body: WIZARD, colors: {}, glint: [3, 0, 'x'], attire: { t: '#ffd84a', l: '#5a3420', m: '#7a5bd0', s: '#ffd84a' } },
+  starwars: { body: JEDI, colors: { H: '#7a5230', B: '#9aa4b1' }, glint: [7, 0, 'x'], attire: { t: '#f5e6c0', l: '#51351d', m: '#5a7a9a', s: '#ffd84a' } },
+  cyberpunk: { body: RUNNER, colors: { H: '#ff4fd8', V: '#5ee0ff', y: '#e8ff3b', K: '#3a3448', B: '#8792a6' }, glint: [7, 0, 'x'], attire: { t: '#5ee0ff', l: '#3a3448', m: '#8a3fd0', s: '#e8ff3b' } },
 }
 
 /** The orb atop the staff, or the blade in the hand, in the mana's color by level. */
@@ -132,12 +148,14 @@ const ORB_BRIGHT: [number, number, string] = [7, 3, 'o']
 
 export type MascotAnim = { frames: string[][]; ms: number; palette: Record<string, string> }
 
-/** The frames of a mood and how long each shows; the orb, or the blade, takes the context's level. */
-export function mascotFrames(mood: Mood, level: Level = 'calm', theme: ThemeId = 'fantasy'): MascotAnim {
-  const { body: base, colors, glint } = LOOKS[theme]
+/** The frames of a mood and how long each shows; the orb, or the blade, takes the
+ * context's level, and each `chapter` past the first (0) adds to the attire. */
+export function mascotFrames(mood: Mood, level: Level = 'calm', theme: ThemeId = 'fantasy', chapter = 0): MascotAnim {
+  const { body, colors, glint, attire } = LOOKS[theme]
+  const base = dressed(body, PIECES.slice(0, chapter).flat())
   const wizard = (changes: readonly [number, number, string][] = []) => dressed(base, changes)
   const [orb, glow] = ORB[level]
-  const palette = { ...BASE, ...colors, O: orb, o: glow }
+  const palette = { ...BASE, ...colors, ...attire, O: orb, o: glow }
   switch (mood) {
     case 'doze': {
       const body = wizard(CLOSED_EYES)

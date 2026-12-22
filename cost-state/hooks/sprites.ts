@@ -1,14 +1,27 @@
 import type { HeroStatus, ThemeId } from '../types'
 import { CYBERPUNK_ART, CYBERPUNK_EMOJI } from './cyberpunk-art'
+import { grey, relief, shade } from './relief'
 import { STAR_WARS_ART, STAR_WARS_EMOJI } from './star-wars-art'
 import { STEAMPUNK_ART, STEAMPUNK_EMOJI } from './steampunk-art'
 
 /**
  * Pixel heroes for the crew: 16×16 sprites built from one body and a head of each kind's own,
- * drawn as SVG with a pose for the hero's status (SMIL, so it moves with no redraw).
+ * given depth by `relief` and drawn as SVG on a small stand, with a pose for the hero's status (SMIL, so it moves with no redraw).
  * A hero's rank adds to its look, one piece a step: a belt, pauldrons, a cape, an aura, and
  * gold for a legend. The terminal has no Svg: it shows the emoji in `EMOJI` instead.
  */
+
+/**
+ * Where a hero looks from: each eye as `[x, y, width, height]` in the sprite's cells, and the
+ * letter seen where one is shut or has moved. A lamp, visor or lens flickers where an eye blinks.
+ */
+export type Eyes = {
+  at: [number, number, number, number][]
+  under: string
+  /** The eyes' own color, where the rows below draw none. */
+  color?: string
+  isLamp?: boolean
+}
 
 export type Art = {
   /** Rows 0–4: the hat, hood or helmet. */
@@ -18,6 +31,8 @@ export type Art = {
   /** Rows drawn over the rest, by row: '.' leaves what is under it. */
   over?: Record<number, string>
   palette: Record<string, string>
+  /** The eyes, for one whose face is not the shared body's. */
+  eyes?: Eyes
   /** The cape's colors, light and dark, where the usual crimson would melt into the hero. */
   cape?: [string, string]
 }
@@ -35,6 +50,11 @@ const BODY = [
   '....cc....cc....',
   '....KK....KK....',
 ]
+
+/** The shared body's eyes. */
+const EYES: Eyes = { at: [[6, 6, 1, 1], [9, 6, 1, 1]], under: 'S' }
+
+export const eyesOf = (kind: string, theme: ThemeId = 'fantasy') => artOf(kind, theme).eyes ?? EYES
 
 const SKIN = '#f5cfa5'
 const BOOT = '#2a1f1a'
@@ -84,6 +104,7 @@ const ART: Record<string, Art> = {
       7: '....HHHHHHHH....',
       8: '......HHHH......',
     },
+    eyes: { at: [[6, 4, 1, 1], [9, 4, 1, 1]], under: 'h', isLamp: true },
     palette: { H: '#9aa4b1', h: '#5c6672', E: '#5ee0ff', M: '#2a2f36', A: '#ff5d5d', S: '#9aa4b1', K: '#3a3f46', C: '#7d8794', c: '#545c66' },
   },
   // claude: a knight with a sword.
@@ -105,11 +126,13 @@ const ART: Record<string, Art> = {
   alien: {
     top: ['....A......A....', '.....H....H.....', '......HHHH......', '.....HHHHHH.....', '....HHHHHHHH....'],
     over: { 6: '.....KKSSKK.....' },
+    eyes: { at: [[5, 6, 2, 1], [9, 6, 2, 1]], under: 'S' },
     palette: { H: '#7fd36b', A: '#ffd84a', S: '#7fd36b', K: '#14210f', C: '#6a4fb0', c: '#4b3780' },
   },
   rogue: {
     top: ['................', '......HHHH......', '.....HHHHHH.....', '....HHHHHHHH....', '....HhhhhhhH....'],
     over: { 5: '....H......H....', 6: '....HMMMMMMH....', 11: '.............SL.', 12: '..............L.' },
+    eyes: { at: [[6, 6, 1, 1], [9, 6, 1, 1]], under: 'M', color: '#f4f4f4' },
     palette: { H: '#5b3f8c', h: '#3c2a5e', M: '#2a1f3a', S: SKIN, K: BOOT, C: '#4a3570', c: '#33244f', L: '#d9dee5' },
   },
   bard: {
@@ -237,23 +260,14 @@ const paint = (rows: string[][], layer: Record<number, string>, isUnder = false)
  * The 16 rows of a sprite: its head over the shared body, its rank's armor over both, its own
  * extras (staff, beard, weapon) over that, and a veteran's cape behind it all.
  */
-export const pixels = (kind: string, tier = 0, theme: ThemeId = 'fantasy') => {
+export const pixels = (kind: string, tier = 0, theme: ThemeId = 'fantasy', hasCape = tier >= 3) => {
   const art = artOf(kind, theme)
   const rows = [...art.top, ...(art.body ?? BODY)].map(r => r.padEnd(16, '.').slice(0, 16).split(''))
   if (tier >= 1) paint(rows, BELT)
   if (tier >= 2) paint(rows, PAULDRONS)
   paint(rows, art.over ?? {})
-  if (tier >= 3) paint(rows, CAPE, true)
+  if (hasCape) paint(rows, CAPE, true)
   return rows.map(r => r.join(''))
-}
-
-const grey = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16)
-  const y = Math.round(0.3 * ((n >> 16) & 255) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255))
-  const v = Math.round(y * 0.7 + 30)
-    .toString(16)
-    .padStart(2, '0')
-  return `#${v}${v}${v}`
 }
 
 /** One rect per run of a color along a row, offset by (dx, dy). */
@@ -312,49 +326,184 @@ const glow = (sprite: string[], color: string, isGrey: boolean) => {
   )
 }
 
+/** The stand's top by rank: stone, wood, steel, crimson, the master's blue, a legend's gold. */
+const STAND = ['#6b6f78', '#8b5a2b', '#9aa4b1', '#a8323a', '#4f6fc4', '#e0a92e']
+
+/** The stand under the hero's feet: a low round block. */
+const stand = (tier: number, isGrey: boolean) => {
+  const top = STAND[Math.min(tier, STAND.length - 1)]!
+  const palette = { l: shade(top, 0.4), t: top, s: shade(top, -0.45), d: shade(top, -0.62) }
+  return rects(['..llllllllllll..', 'lttttttttttttttt', '.sssssssssdddddd'], palette, 1, 17, isGrey)
+}
+
+/** The hero's shadow on its stand; it draws in as the hero leaps. */
+const shadow = (isLeaping: boolean) =>
+  `<ellipse cx="9.5" cy="18" rx="5.5" ry="0.8" fill="#000" fill-opacity="0.35">` +
+  (isLeaping ? '<animate attributeName="rx" values="5.5;4;5.5" dur="0.45s" repeatCount="indefinite"/>' : '') +
+  '</ellipse>'
+
+/** A hero on the shared body throws up each hand that holds nothing. */
+const cheering = (rows: readonly string[]) => {
+  const grid = rows.map(r => r.split(''))
+  const at = (x: number, y: number) => grid[y]?.[x] ?? '.'
+  for (const [hand, out] of [[2, 1], [13, 14]] as const) {
+    const isFree = at(hand, 11) === 'S' && at(out, 11) === '.' && [8, 9].every(y => at(hand, y) === '.')
+    if (!isFree) continue
+    grid[11]![hand] = '.'
+    grid[10]![hand] = 'C'
+    grid[9]![hand] = 'C'
+    grid[8]![hand] = 'S'
+  }
+  return grid.map(r => r.join(''))
+}
+
+const forever = 'repeatCount="indefinite"'
+
+/** The eyes over the face, at (1, 2) as the sprite is: how a hero looks tells its state. */
+const look = (art: Art, front: readonly string[], status: HeroStatus) => {
+  const eyes = art.eyes ?? EYES
+  const colorAt = (x: number, y: number) => eyes.color ?? art.palette[front[y]?.[x] ?? '.'] ?? '#000000'
+  const open = eyes.at
+    .map(([x, y, w, h]) =>
+      Array.from({ length: h }, (_, dy) =>
+        Array.from({ length: w }, (_, dx) => `<rect x="${x + dx + 1}" y="${y + dy + 2}" width="1" height="1" fill="${colorAt(x + dx, y + dy)}"/>`).join(''),
+      ).join(''),
+    )
+    .join('')
+  if (eyes.isLamp) {
+    // A lamp burns low asleep, flickers at work, swells as it waits, and is out when the hero is down.
+    switch (status) {
+      case 'failed':
+      case 'killed':
+        return ''
+      case 'idle':
+        return `<g opacity="0.3">${open}</g>`
+      case 'running':
+        return `<g><animate attributeName="opacity" values="1;0.55;1;0.8;1;1" keyTimes="0;0.06;0.12;0.18;0.24;1" dur="1.9s" ${forever}/>${open}</g>`
+      case 'completed':
+        return `<g>${open}</g>`
+      default:
+        return `<g><animate attributeName="opacity" values="1;0.4;1" dur="1.4s" ${forever}/>${open}</g>`
+    }
+  }
+  /** A line drawn in place of each eye, around its middle. */
+  const lines = (d: string) =>
+    eyes.at
+      .map(
+        ([x, y, w, h]) =>
+          `<path transform="translate(${x + 1 + w / 2} ${y + 2 + h / 2})" d="${d}" fill="none" stroke="${status === 'failed' || status === 'killed' ? grey(colorAt(x, y)) : colorAt(x, y)}" stroke-width="0.5" shape-rendering="geometricPrecision"/>`,
+      )
+      .join('')
+  switch (status) {
+    case 'failed':
+    case 'killed':
+      return lines('M-.7-.7L.7.7M.7-.7L-.7.7')
+    case 'idle':
+      return lines('M-.7.2H.7')
+    case 'completed':
+      return lines('M-.8.4L0-.5L.8.4')
+    case 'running':
+      // A glance to one side and the other, and a blink between them.
+      return (
+        `<g><animateTransform attributeName="transform" type="translate" values="0 0;0.5 0;0 0;-0.5 0" keyTimes="0;0.3;0.5;0.8" calcMode="discrete" dur="3.2s" ${forever}/>` +
+        `<animate attributeName="opacity" values="1;0;1" keyTimes="0;0.5;0.55" calcMode="discrete" dur="3.2s" ${forever}/>${open}</g>`
+      )
+    default:
+      // Eyes up, on whoever is to answer.
+      return (
+        `<g transform="translate(0 -0.5)"><animate attributeName="opacity" values="1;0;1" keyTimes="0;0.6;0.65" calcMode="discrete" dur="2.8s" ${forever}/>` +
+        `${open}</g>`
+      )
+  }
+}
+
+/** The sprite with depth: the cape a piece of its own behind the hero, whose shadow falls on it. */
+const figure = (kind: string, status: HeroStatus, tier: number, theme: ThemeId) => {
+  const art = artOf(kind, theme)
+  const isGrey = status === 'failed' || status === 'killed'
+  const palette = rankPalette(art, tier)
+  const plain = pixels(kind, tier, theme, false)
+  const front = status === 'completed' && !art.body ? cheering(plain) : plain
+  const at = (x: number, y: number) => front[y]?.[x] ?? '.'
+  const eyes = art.eyes ?? EYES
+  const isEye = (x: number, y: number) => eyes.at.some(([ex, ey, w, h]) => x >= ex && x < ex + w && y >= ey && y < ey + h)
+  const face = front.map((row, y) => [...row].map((ch, x) => (isEye(x, y) ? eyes.under : ch)).join(''))
+  // What looks or shines keeps its plain color: the eyes, and the glass and mask about them.
+  const isFlat = (x: number, y: number) => isEye(x, y) || (y === 6 && 'KEVLM'.includes(at(x, y)) && x > 3 && x < 12)
+  // A hat or hood shades the brow; a head on the shared body, the chest.
+  const isShaded = (x: number, y: number) =>
+    (y === 5 && at(x, y) !== at(x, 4) && at(x, 4) !== '.') || (y === 9 && !art.body && x > 4 && x < 11)
+  const hero = relief(face, palette, 1, 2, { isFlat, isShaded, isGrey }) + look(art, front, status)
+  if (tier < 3) return hero
+  const cape = pixels(kind, tier, theme).map((row, y) => [...row].map((ch, x) => (at(x, y) === '.' ? ch : '.')).join(''))
+  return relief(cape, palette, 1, 2, { depth: 0.5, isGrey }) + hero
+}
+
+/** The sprites' view: the 18×18 field with a cell to its left and right and two below. */
+export const SPRITE_BOX = '-1 0 20 20'
+
+// The pane asks for the same few drawings at every tick while anyone works.
+const drawn = new Map<string, string>()
+
 /**
- * The hero as an SVG document, 18×18 units: the sprite at (1, 2), room above it for a mark.
- * Running bounces with sparks; idle breathes and sleeps; waiting pulses; done holds a star.
+ * The hero as an SVG document: the sprite at (1, 2) of an 18×18 field, room above it for a mark,
+ * and a margin around the field for its depth and its stand.
+ * Running it leaps, looks about and throws sparks; idle it sleeps; waiting it looks up and sways;
+ * done it cheers under a star; down it is gray, its eyes crossed.
  * `tier` is the hero's rank, 0 for a recruit up to 5 for a legend: each step adds to the look.
  */
 export function spriteSvg(type: string, status: HeroStatus, isMain: boolean, tier = 0, theme: ThemeId = 'fantasy') {
+  const key = [kindOf(type), status, isMain, tier, theme].join(':')
+  const kept = drawn.get(key)
+  if (kept) return kept
+  const { ground, hero, extra } = spriteParts(type, status, isMain, tier, theme)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${SPRITE_BOX}" shape-rendering="crispEdges">${ground}${hero}${extra}</svg>`
+  drawn.set(key, svg)
+  return svg
+}
+
+/** What `spriteSvg` stacks: the stand and the shadow on it, the hero in its pose, the marks over it. */
+export function spriteParts(type: string, status: HeroStatus, isMain: boolean, tier = 0, theme: ThemeId = 'fantasy') {
   const kind = kindOf(type)
-  const art = artOf(kind, theme)
   const isDown = status === 'failed' || status === 'killed'
-  const sprite = pixels(kind, tier, theme)
   // A master's aura and a legend's glow sit behind the sprite, in its group: they move with it.
   const light =
-    (tier >= 4 ? aura(tier >= 5 ? AURA_GOLD : AURA, isDown) : '') + (tier >= 5 ? glow(sprite, GLOW, isDown) : '')
-  const body = light + rects(sprite, rankPalette(art, tier), 1, 2, isDown)
+    (tier >= 4 ? aura(tier >= 5 ? AURA_GOLD : AURA, isDown) : '') +
+    (tier >= 5 ? glow(pixels(kind, tier, theme), GLOW, isDown) : '')
+  let body = light + figure(kind, status, tier, theme)
+  const ground = stand(tier, isDown) + shadow(status === 'running')
 
   let move = ''
   let extra = ''
-  let opacity = ''
+  const shift = (values: string, dur: string) =>
+    `<animateTransform attributeName="transform" type="translate" values="${values}" dur="${dur}" ${forever}/>`
   switch (status) {
     case 'running':
-      move = '<animateTransform attributeName="transform" type="translate" values="0 0;0 -1;0 0" dur="0.45s" repeatCount="indefinite"/>'
+      move = shift('0 0;0 -1;0 0', '0.45s')
+      // Squashed on landing and stretched in the leap, from the feet up.
+      body =
+        `<g transform="translate(9 18)"><g><animateTransform attributeName="transform" type="scale" values="1.04 0.95;0.98 1.03;1.04 0.95" dur="0.45s" ${forever}/>` +
+        `<g transform="translate(-9 -18)">${body}</g></g></g>`
       extra =
         mark(['#'], '#ffd84a', 0, 4, blink('0.6s')) +
         mark(['#'], '#ffd84a', 17, 7, blink('0.6s', '0.3s')) +
         mark(['#'], '#ffffff', 16, 1, blink('0.9s', '0.15s'))
       break
     case 'idle':
-      move = '<animateTransform attributeName="transform" type="translate" values="0 0;0 0.5;0 0" dur="2.6s" repeatCount="indefinite"/>'
+      move = shift('0 0;0 0.5;0 0', '2.6s')
       if (isMain) extra = mark(Z, '#7aa2f7', 14, 0, blink('2.6s'))
       break
     case 'pending':
     case 'waiting':
-      opacity = '<animate attributeName="opacity" values="1;0.45;1" dur="1.4s" repeatCount="indefinite"/>'
+      move = shift('-0.4 0;0.4 0;-0.4 0', '1.8s')
       break
     case 'completed':
+      move = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -1;0 0;0 0" keyTimes="0;0.12;0.24;1" dur="1.8s" ${forever}/>`
       extra = mark(STAR, '#ffd84a', 15, 0, blink('1.8s'))
       break
     default:
+      body = `<g transform="rotate(-6 9 18)">${body}</g>`
       extra = mark(X, '#e5534b', 15, 0)
   }
-
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" shape-rendering="crispEdges">` +
-    `<g${isDown ? ' opacity="0.6"' : ''}>${opacity}${move}${body}</g>${extra}</svg>`
-  )
+  return { ground, hero: `<g${isDown ? ' opacity="0.75"' : ''}>${move}${body}</g>`, extra }
 }

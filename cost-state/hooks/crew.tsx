@@ -391,8 +391,8 @@ export async function renderCrew(
   const inPlay = [mainHero, ...c.agents].filter(hero => isActive(hero.status)).length
   const done = c.agents.filter(hero => hero.status === 'completed').length
   const laneW = Math.max(6, Math.min(14, Math.floor(cols / 3)))
-  const hpW = Math.max(4, Math.min(8, Math.floor(cols / 6)))
   const withSprites = !isTerminal && Svg !== undefined
+  const hpW = Math.max(4, Math.min(8, Math.floor((withSprites ? cols - 2 : cols) / 6)))
 
   // Every hero is one gap and two one-line rows, so the section's height is known before drawing.
   const rows = 1 + heroes.length * 3 + (extra > 0 ? 1 : 0)
@@ -474,18 +474,18 @@ export async function renderCrew(
 
         if (withSprites && Svg) {
           return (
-            <Box flexDirection="row" gap={1} marginTop={1}>
-              {/* Five columns and two rows hold a 30 px sprite on every desktop type size. */}
-              <Box flexShrink={0} width={5} height={2} justifyContent="center" alignItems="center">
+            <Box flexDirection="row" gap={1}>
+              {/* The sprite stands as tall as the gap and the two rows: 44 px on every desktop type size. */}
+              <Box flexShrink={0} width={7} height={3} justifyContent="center" alignItems="center">
                 <Svg
                   source={spriteOf(hero, isMain, isFalling, isLevelUp, theme)}
                   alt={`${name}, ${rankName}: ${d.statusWord[hero.status]}`}
-                  width={30}
-                  height={30}
+                  width={44}
+                  height={44}
                   isInteractive
                 />
               </Box>
-              <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+              <Box flexDirection="column" height={3} justifyContent="flex-end" flexGrow={1} flexShrink={1}>
                 <Box flexDirection="row" justifyContent="space-between" gap={1}>
                   {/* The rank gives way before the name does. */}
                   <Box flexDirection="row" gap={1} flexShrink={1}>

@@ -1,5 +1,6 @@
 import type { Level } from '../types'
 import { CTX_AT, levelOf } from './fx'
+import { shade } from './relief'
 
 /**
  * The pane's look off the terminal, after Apple's: the system colors, the tinted icon tiles of a
@@ -62,13 +63,28 @@ export const GLYPHS = {
 
 export type GlyphName = keyof typeof GLYPHS
 
-/** A rounded square in a system color with a white glyph: a settings list's icon. */
+/**
+ * A rounded key in a system color with a white glyph: a settings list's icon, lit from the top
+ * left. Its lower edge is its side, and the glyph throws a shadow on its face.
+ */
 export function tileSvg(tint: Tint, glyph: GlyphName) {
   const g: Glyph = GLYPHS[glyph]
-  const mark = g.isFilled
-    ? `<path d="${g.d}" fill="#fff"/>`
-    : `<path d="${g.d}" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect width="20" height="20" rx="5" fill="${APPLE[tint]}"/>${mark}</svg>`
+  const color = APPLE[tint]
+  const id = `tile-${tint}`
+  const paint = (ink: string) =>
+    g.isFilled ? `fill="${ink}"` : `fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"`
+  // Drawn a little smaller, in the middle of the face above the side.
+  const mark = (ink: string, dx: number, dy: number, opacity = 1) =>
+    `<path transform="translate(${0.8 + dx} ${0.1 + dy}) scale(0.92)" d="${g.d}" ${paint(ink)} opacity="${opacity}"/>`
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">` +
+    `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${shade(color, 0.3)}"/>` +
+    `<stop offset="0.5" stop-color="${color}"/><stop offset="1" stop-color="${shade(color, -0.18)}"/></linearGradient></defs>` +
+    `<rect y="1.5" width="20" height="18.5" rx="5" fill="${shade(color, -0.45)}"/>` +
+    `<rect width="20" height="18.2" rx="5" fill="url(#${id})"/>` +
+    `<path d="M1 5a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="0.9" stroke-linecap="round"/>` +
+    `${mark(shade(color, -0.7), 0.7, 0.9, 0.55)}${mark('#fff', 0, 0)}</svg>`
+  )
 }
 
 /**

@@ -4,7 +4,7 @@ import type { TestBody } from 'claude-code/testing'
 import { DICTS, LANGS } from '../hooks/i18n'
 import type { Dict } from '../hooks/i18n'
 import { rankIndex, rankMark } from '../hooks/lines'
-import { kindOf, spriteSvg } from '../hooks/sprites'
+import { kindOf, SPRITE_BOX, spriteSvg } from '../hooks/sprites'
 import { CHECK_EVERY_MS, compareVersions, PLUGIN_ID, REMOTE_MANIFEST } from '../hooks/update'
 import { kept } from './open'
 
@@ -23,7 +23,7 @@ const PANE = {
 } as const
 
 /** A hero's sprite among a drawing's Svgs: the guild's are 18×18 units, the cards' drawings are not. */
-const isSprite = (svg: { props: Record<string, unknown> }) => String(svg.props.source).includes('viewBox="0 0 18 18"')
+const isSprite = (svg: { props: Record<string, unknown> }) => String(svg.props.source).includes(`viewBox="${SPRITE_BOX}"`)
 
 /** The guild tests' clock: a test moves it on to let a one-shot end. */
 const clock = { t: 1_000_000 }

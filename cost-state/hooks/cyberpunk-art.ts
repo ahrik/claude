@@ -24,6 +24,7 @@ export const CYBERPUNK_ART: Record<string, Art> = {
       11: '.............LLL',
       12: '.......AA.......',
     },
+    eyes: { at: [[4, 6, 8, 1]], under: 'J', isLamp: true },
     palette: { H: MAGENTA, h: '#b02f96', V: CYAN, A: ACID, S: SKIN, K: BOOT, C: '#d97757', c: '#a14f33', J: '#3a3448', L: CYAN, l: '#1f6f8a' },
   },
   // Explore: a flying drone with one wide eye.
@@ -42,6 +43,7 @@ export const CYBERPUNK_ART: Record<string, Art> = {
       '......L..L......',
       '................',
     ],
+    eyes: { at: [[7, 8, 2, 1]], under: 'E' },
     palette: { H: '#8792a6', h: '#4a5266', E: MAGENTA, W: '#ffffff', M: ACID, K: '#6b7486', L: CYAN },
   },
   // Plan: a fixer in dark glasses and a violet coat, a map of light in hand.
@@ -54,6 +56,7 @@ export const CYBERPUNK_ART: Record<string, Art> = {
       11: 'LlL....TT.......',
       12: 'LLL....TT.......',
     },
+    eyes: { at: [[6, 6, 1, 1], [9, 6, 1, 1]], under: 'V', color: '#c9d1d9' },
     palette: { H: '#c9d1d9', V: '#20242e', S: SKIN, K: BOOT, C: '#6f56a8', c: '#4b3780', W: '#eef1f4', T: MAGENTA, L: ACID, l: '#8a9a1c' },
   },
   // general-purpose: an android, half its face open to the steel.
@@ -67,6 +70,7 @@ export const CYBERPUNK_ART: Record<string, Art> = {
       10: '......LLLL......',
       11: '.......LL.......',
     },
+    eyes: { at: [[5, 6, 2, 1], [9, 6, 2, 1]], under: 'M', isLamp: true },
     palette: { H: '#eef1f4', h: '#8792a6', E: CYAN, X: '#ff3b5c', M: '#4a5266', L: CYAN, S: '#eef1f4', K: '#6b7486', C: '#c3ccd6', c: '#8792a6' },
   },
   // claude: a street samurai, a neon crest on the helmet, a katana of light.
@@ -82,6 +86,7 @@ export const CYBERPUNK_ART: Record<string, Art> = {
       11: '.............AAA',
       12: '..............B.',
     },
+    eyes: { at: [[5, 6, 2, 1], [9, 6, 2, 1]], under: 'h', isLamp: true },
     palette: { H: '#5a6480', h: '#414960', A: ACID, E: CYAN, M: '#c8372d', S: SKIN, K: BOOT, C: '#5a6480', c: '#414960', L: MAGENTA, B: '#8792a6' },
   },
   // teammate: a stray AI, a hologram that flickers over its projector.
@@ -100,6 +105,7 @@ export const CYBERPUNK_ART: Record<string, Art> = {
       '.....c..c.......',
       '...LLLLLLLLLL...',
     ],
+    eyes: { at: [[5, 6, 2, 1], [9, 6, 2, 1]], under: 'C' },
     palette: { H: CYAN, W: '#ffffff', C: '#2f9fd0', c: MAGENTA, L: '#6b7486' },
   },
   // A hacker: a deep hood, a grin of light on the mask, a deck on the arm.
@@ -113,6 +119,7 @@ export const CYBERPUNK_ART: Record<string, Art> = {
       11: '............DDDD',
       12: '............DdDD',
     },
+    eyes: { at: [[6, 5, 1, 1], [9, 5, 1, 1]], under: 'K', color: '#5dff8f' },
     palette: { H: '#5b6275', h: '#3d4354', K: '#191c24', L: '#5dff8f', S: '#5b6275', C: '#4e5568', c: '#363c4c', D: '#8792a6', d: '#5dff8f' },
   },
   // Envoys: a courier in a cap and headphones, a data chip in hand.
@@ -140,6 +147,7 @@ export const CYBERPUNK_ART: Record<string, Art> = {
       12: '.......XX....A.A',
       13: '.............A.A',
     },
+    eyes: { at: [[9, 6, 1, 1]], under: 'S' },
     palette: { M: '#4a5266', L: '#5dff8f', W: '#9fd8e0', S: '#b98a62', K: BOOT, C: '#e6ebf0', c: '#aab3bd', X: '#ff3b5c', A: '#8792a6' },
   },
   // A corporate mech: a slit of red light, wide shoulders, a reactor in the chest.
@@ -158,6 +166,7 @@ export const CYBERPUNK_ART: Record<string, Art> = {
       '....CCC..CCC....',
       '....KKK..KKK....',
     ],
+    eyes: { at: [[4, 4, 8, 1]], under: 'h', isLamp: true },
     palette: { A: ACID, H: '#6b7486', h: '#4a5266', E: '#ff3b5c', M: '#8792a6', C: '#7a4a5c', c: '#573343', L: ACID, K: '#4a5266' },
     cape: ['#2f9fd0', '#1f6f8a'],
   },

@@ -1,5 +1,6 @@
 import type { ThemeId } from '../types'
 import type { Level } from './fx'
+import { shade } from './relief'
 
 /**
  * The mascot beside the prompt: a little wizard, Claude's own sprite made small, drawn in text
@@ -140,9 +141,41 @@ const dressed = (body: readonly string[], changes: readonly [number, number, str
   return rows.map(r => r.join(''))
 }
 
+/** A letter's lit and shaded doubles, out of the way of the letters the art uses. */
+const LIT = 0x100
+const DIM = 0x200
+const toned = (ch: string, tone: number) => String.fromCharCode(ch.charCodeAt(0) + tone)
+
+/** What keeps its plain color: the eyes, and all that is held in column 7. */
+const PLAIN = 'EVcx'
+
+/** The body lit from the left: its first cell of a row bright, its last one dark, the brow in the hat's shade. */
+const lit = (body: readonly string[]) =>
+  body.map((row, y) =>
+    [...row]
+      .map((ch, x) => {
+        if (ch === '.' || x > 6 || PLAIN.includes(ch)) return ch
+        const isIn = (at: number) => at >= 0 && at <= 6 && (row[at] ?? '.') !== '.'
+        if (isIn(x - 1) && !isIn(x + 1)) return toned(ch, DIM)
+        if (!isIn(x - 1) && isIn(x + 1)) return toned(ch, LIT)
+        return y === 3 && ch === 'S' ? toned(ch, DIM) : ch
+      })
+      .join(''),
+  )
+
+/** A palette with every letter's lit and shaded doubles. */
+const withTones = (palette: Record<string, string>) => {
+  const all = { ...palette }
+  for (const [ch, color] of Object.entries(palette)) {
+    all[toned(ch, LIT)] = shade(color, 0.28)
+    all[toned(ch, DIM)] = shade(color, -0.28)
+  }
+  return all
+}
+
 /** One frame: the wizard at an offset from its resting place (1, 1), and extras on the canvas. */
 const frame = (body: readonly string[], dx = 0, dy = 0, extras: [readonly string[], number, number][] = []) => {
-  const grid = lay(blank(), body, 1 + dx, 1 + dy)
+  const grid = lay(blank(), lit(body), 1 + dx, 1 + dy)
   for (const [rows, x, y] of extras) lay(grid, rows, x, y)
   return grid.map(r => r.join(''))
 }
@@ -165,11 +198,23 @@ export type MascotAnim = { frames: string[][]; ms: number; palette: Record<strin
 /** The frames of a mood and how long each shows; the orb, blade or lamp takes the
  * context's level, and each `chapter` past the first (0) adds to the attire. */
 export function mascotFrames(mood: Mood, level: Level = 'calm', theme: ThemeId = 'fantasy', chapter = 0): MascotAnim {
+  const key = [mood, level, theme, chapter].join(':')
+  const kept = played.get(key)
+  if (kept) return kept
+  const anim = animate(mood, level, theme, chapter)
+  played.set(key, anim)
+  return anim
+}
+
+// The mascot asks for its frames at every step of its clock.
+const played = new Map<string, MascotAnim>()
+
+const animate = (mood: Mood, level: Level, theme: ThemeId, chapter: number): MascotAnim => {
   const { body, colors, glint, attire } = LOOKS[theme]
   const base = dressed(body, PIECES.slice(0, chapter).flat())
   const wizard = (changes: readonly [number, number, string][] = []) => dressed(base, changes)
   const [orb, glow] = ORB[level]
-  const palette = { ...BASE, ...colors, ...attire, O: orb, o: glow }
+  const palette = withTones({ ...BASE, ...colors, ...attire, O: orb, o: glow })
   switch (mood) {
     case 'doze': {
       const body = wizard(CLOSED_EYES)
@@ -190,12 +235,17 @@ export function mascotFrames(mood: Mood, level: Level = 'calm', theme: ThemeId =
         [['g'], 9, 3],
         [['g'], 7, 5],
       ] as const
+      // Six rounds of sparks: a blink in the third, a glance aside in the fourth and fifth.
+      const hasEyes = base[3]![2] === 'E'
+      const under = base[3]![3]!
+      const aside: Cell[] = hasEyes ? [[2, 3, under], [3, 3, 'E'], [4, 3, under], [5, 3, 'E']] : []
+      const round = (eyes: readonly Cell[]) =>
+        sparks.map(([rows, x, y], i) => frame(wizard([...(i % 2 ? [ORB_BRIGHT] : [glint]), ...eyes]), 0, 0, [[rows, x, y]]))
+      const [ahead, shut, away] = [round([]), round(CLOSED_EYES), round(aside)]
       return {
         ms: 150,
         palette,
-        frames: sparks.map(([rows, x, y], i) =>
-          frame(wizard(i % 2 ? [ORB_BRIGHT] : [glint]), 0, 0, [[rows, x, y]]),
-        ),
+        frames: Array.from({ length: 24 }, (_, i) => (i === 9 ? shut : i >= 13 && i <= 18 ? away : ahead)[i % 4]!),
       }
     }
     case 'sweat': {

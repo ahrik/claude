@@ -1,5 +1,6 @@
 import type { Level, ThemeId } from '../types'
-import { spriteSvg } from './sprites'
+import { relief } from './relief'
+import { SPRITE_BOX, spriteParts } from './sprites'
 
 /**
  * The pane's alarms and celebrations as pixel SVG, in the guild's own look: a mana flask and a
@@ -434,8 +435,8 @@ const RUNE = [
 export function runeSvg(level: Level) {
   const color = ALARM[level]
   const pace = PACE[level]
-  const stone = cells(RUNE, { S: '#3a3550' }, 2, 2)
-  const edge = cells(['.....ss.....', '....s..s....'], { s: '#5a5478' }, 2, 2)
+  const isMark = (x: number, y: number) => RUNE[y]?.[x] === 'R'
+  const stone = relief(RUNE, { S: '#4a4468', R: '#241f38' }, 2, 2, { isFlat: isMark })
   const mark = `<g>${pulse(1, 0.35, 1.2 / pace)}${cells(RUNE, { R: color }, 2, 2)}</g>`
   let rays = ''
   if (levelRank(level) >= 2) {
@@ -444,7 +445,7 @@ export function runeSvg(level: Level) {
       .map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1"/>`)
       .join('')}</g>`
   }
-  return doc(16, 16, `${rays}<g>${level === 'critical' ? shake(1) : ''}${stone}${edge}${mark}</g>`)
+  return doc(16, 16, `${rays}<g>${level === 'critical' ? shake(1) : ''}${stone}${mark}</g>`)
 }
 
 // ---------- the prompt cache: a flame while warm, embers as it fades, frost when cold ----------
@@ -467,10 +468,12 @@ export type CacheState = 'warm' | 'fading' | 'cold'
  * flame dies and the frost grows from its heart outward.
  */
 export function cacheSvg(state: CacheState, isFreezing = false) {
-  const flame = flipbook(FLAME_FRAMES.map(f => cells(f, FLAME, 1, 0)), 0.45)
+  // A flame is light, not a thing: no side, only a glow from its heart.
+  const heart = `<ellipse cx="5" cy="7" rx="2.6" ry="2.4" fill="#fff3b0" fill-opacity="0.22" shape-rendering="geometricPrecision">${pulse(1, 0.4, 0.9)}</ellipse>`
+  const flame = flipbook(FLAME_FRAMES.map(f => cells(f, FLAME, 1, 0)), 0.45) + heart
   if (state === 'warm') return doc(10, 10, flame)
   if (state === 'fading') {
-    const embers = cells(['...R....', '..ROR.R.', '.ROYOROR', 'ROYWYYOR', '.RRRRRR.'], FLAME, 1, 5)
+    const embers = relief(['...R....', '..ROR.R.', '.ROYOROR', 'ROYWYYOR', '.RRRRRR.'], FLAME, 1, 5, { depth: 0.5 })
     const smoke =
       `<rect x="4" y="6" width="1" height="1" fill="#9aa4b1" opacity="0">` +
       `<animate attributeName="y" values="6;0" dur="1.8s" ${forever}/>` +
@@ -479,7 +482,7 @@ export function cacheSvg(state: CacheState, isFreezing = false) {
   }
   // Cold: the crystal, its tips glinting.
   const glint = `<g fill="#ffffff" opacity="0">${pulse(0, 1, 2.4)}<rect x="1" y="1" width="1" height="1"/><rect x="8" y="8" width="1" height="1"/></g>`
-  if (!isFreezing) return doc(10, 10, cells(SNOWFLAKE, ICE, 0.5, 0.5) + glint)
+  if (!isFreezing) return doc(10, 10, relief(SNOWFLAKE, ICE, 0.5, 0.5, { depth: 0.5 }) + glint)
   // Freezing: the flame fades, the crystal grows ring by ring from its heart, a frost ring spreads.
   const dying = `<g>${`<animate attributeName="opacity" values="1;0" dur="0.35s" fill="freeze"/>`}${flame}</g>`
   let grow = ''
@@ -498,10 +501,12 @@ export function cacheSvg(state: CacheState, isFreezing = false) {
     `<animate attributeName="x" values="5;0" begin="0.3s" dur="0.6s" fill="freeze"/><animate attributeName="y" values="5;0" begin="0.3s" dur="0.6s" fill="freeze"/>` +
     `<animate attributeName="width" values="0;10" begin="0.3s" dur="0.6s" fill="freeze"/><animate attributeName="height" values="0;10" begin="0.3s" dur="0.6s" fill="freeze"/>` +
     `<animate attributeName="opacity" values="1;0" begin="0.3s" dur="0.6s" fill="freeze"/></rect>`
-  return doc(10, 10, dying + grow + ring + glint)
+  // Grown, it is the crystal the cold cache shows from then on, its depth and all.
+  const whole = `<g opacity="0"><set attributeName="opacity" to="1" begin="0.75s" fill="freeze"/>${relief(SNOWFLAKE, ICE, 0.5, 0.5, { depth: 0.5 })}</g>`
+  return doc(10, 10, dying + grow + whole + ring + glint)
 }
 
-// ---------- one-shots for the guild's sprites (18×18, the sprites' own units) ----------
+// ---------- one-shots for the guild's sprites (in the sprites' own units) ----------
 
 /**
  * A level-up laid over a hero's sprite: a white flash, two gold rings spreading out, gold
@@ -546,16 +551,20 @@ const GHOST = ['.www.', 'wkwkw', 'wwwww', 'wwwww', 'wwwww', 'w.w.w']
  * Takes the type and rank as `spriteSvg` does; about 2 s, then the sprite lies still.
  */
 export function fallSvg(type: string, isMain: boolean, tier = 0, theme: ThemeId = 'fantasy') {
-  const sprite = innerOf(spriteSvg(type, 'failed', isMain, tier, theme))
-  const tip =
-    `<animateTransform attributeName="transform" type="rotate" values="0 9 18;80 9 18" dur="0.55s" ` +
-    `calcMode="spline" keySplines="0.5 0 1 1" fill="freeze"/>`
+  const { ground, hero, extra } = spriteParts(type, 'failed', isMain, tier, theme)
+  // It turns about its right foot and slides back, to lie along its stand.
+  const spline = 'calcMode="spline" keyTimes="0;1" keySplines="0.5 0 1 1" dur="0.55s" fill="freeze"'
+  const slide = `<animateTransform attributeName="transform" type="translate" values="0 0;-12 0" ${spline}/>`
+  const tip = `<animateTransform attributeName="transform" type="rotate" values="0 14 18;80 14 18" ${spline}/>`
   const ghost =
     `<g opacity="0">` +
     `<animateTransform attributeName="transform" type="translate" values="7 10;6 4;8 -2;7 -8" begin="0.5s" dur="1.6s" fill="freeze"/>` +
     `<animate attributeName="opacity" values="0;0.85;0.85;0" keyTimes="0;0.15;0.7;1" begin="0.5s" dur="1.6s" fill="freeze"/>` +
     `${cells(GHOST, { w: '#f0f4ff', k: '#2a2f3a' })}</g>`
-  return doc(18, 18, `<g>${tip}${sprite}</g>${ghost}`)
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${SPRITE_BOX}" shape-rendering="crispEdges">` +
+    `${ground}<g>${slide}<g>${tip}${hero}</g></g>${extra}${ghost}</svg>`
+  )
 }
 
 const CROWN = ['G.G.G', 'GGGGG', 'GRGBG', 'GGGGG']
@@ -588,7 +597,7 @@ export function confettiSvg(w = 60, h = 24, seed = 1) {
     `<g transform="translate(${cx} ${h * 0.45})"><g opacity="1">` +
     `<animateTransform attributeName="transform" type="scale" values="0;1.4;1;1" keyTimes="0;0.15;0.25;1" dur="2.6s" fill="freeze"/>` +
     `<animate attributeName="opacity" values="1;1;0" keyTimes="0;0.8;1" dur="2.6s" fill="freeze"/>` +
-    `${cells(CROWN, { G: GOLD, R: '#e5534b', B: '#7aa2f7' }, -2.5, -2)}</g></g>`
+    `${relief(CROWN, { G: GOLD, R: '#e5534b', B: '#7aa2f7' }, -2.5, -2)}</g></g>`
   return doc(w, h, bits + crown)
 }
 
@@ -610,7 +619,7 @@ export function coinsSvg(w = 40, h = 20, seed = 3) {
       .map(t => `${(x0 + dx * t).toFixed(1)} ${(y0 - 4 * up * t * (1 - t) + t * t * 6).toFixed(1)}`)
       .join(';')
     // A coin spins: wide, then a sliver, then wide.
-    const spin = flipbook([cells(['GY', 'Gg'], { G: GOLD, Y: '#fff3b0', g: '#d4a017' }), cells(['Y', 'g'], { Y: '#fff3b0', g: '#d4a017' }, 0.5)], 0.3)
+    const spin = flipbook([relief(['GY', 'Gg'], { G: GOLD, Y: '#fff3b0', g: '#d4a017' }, 0, 0, { depth: 0.5 }), relief(['Y', 'g'], { Y: '#fff3b0', g: '#d4a017' }, 0.5, 0, { depth: 0.5 })], 0.3)
     coins +=
       `<g opacity="0"><animateTransform attributeName="transform" type="translate" values="${path}" begin="${begin}s" dur="${dur}s" fill="freeze"/>` +
       `<animate attributeName="opacity" values="1;1;0" keyTimes="0;0.8;1" begin="${begin}s" dur="${dur}s" fill="freeze"/>${spin}</g>`

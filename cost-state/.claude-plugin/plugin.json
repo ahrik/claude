@@ -1,6 +1,6 @@
 {
   "name": "cost-stats",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "description": "A side pane of the session's spend and stats: cost, tokens, context, tools, limits, tips from the docs and Anthropic Academy, a guild of Claude and its helpers in a fantasy, Star Wars, cyberpunk or steampunk theme that grows in chapters and has sounds of its own, and animated alarms when the context or a limit runs low. English, Russian or Uzbek",
   "types": "./types/index.d.ts"
 }

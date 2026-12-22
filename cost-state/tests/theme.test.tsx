@@ -4,7 +4,7 @@ import type { TestBody } from 'claude-code/testing'
 import { DICTS, LANGS } from '../hooks/i18n'
 import { MASCOT_H, MASCOT_W, mascotFrames } from '../hooks/mascot-art'
 import type { Mood } from '../hooks/mascot-art'
-import { emojiOf, pixels, spriteSvg } from '../hooks/sprites'
+import { emojiOf, eyesOf, kindOf, pixels, spriteSvg } from '../hooks/sprites'
 import { CYBERPUNK } from '../hooks/cyberpunk'
 import { CYBERPUNK_ART, CYBERPUNK_EMOJI } from '../hooks/cyberpunk-art'
 import { STAR_WARS } from '../hooks/star-wars'
@@ -191,8 +191,31 @@ test('each theme\'s mascot fits the canvas in every mood', () => {
       expect(f.length).toBe(MASCOT_H)
       for (const row of f) {
         expect(row.length).toBe(MASCOT_W)
-        for (const ch of row) expect(ch === '.' || ch in anim.palette).toBe(true)
+        expect([...row].every(ch => ch === '.' || ch in anim.palette)).toBe(true)
       }
     }
+  }
+})
+
+for (const theme of THEMES) test(`every hero has depth, and eyes that sit in its face, in every rank and state: ${theme}`, () => {
+  const types = ['main', 'Explore', 'Plan', 'general-purpose', 'claude', 'teammate', 'envoy']
+  for (let i = 0; new Set(types.map(kindOf)).size < 10 && i < 200; i++)
+    if (!types.some(t => kindOf(t) === kindOf(`helper-${i}`))) types.push(`helper-${i}`)
+  const states = ['pending', 'running', 'waiting', 'idle', 'completed', 'failed', 'killed'] as const
+  for (const type of types) {
+    const { at } = eyesOf(kindOf(type), theme)
+    const rows = pixels(kindOf(type), 0, theme)
+    for (const [x, y, w, h] of at)
+      for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) expect(rows[y + dy]![x + dx]).not.toBe('.')
+    for (let tier = 0; tier <= 5; tier++)
+      for (const state of states) {
+        const svg = spriteSvg(type, state, false, tier, theme)
+        // The surface takes a drawing of at most 131072 characters.
+        expect(svg.length < 131_072).toBe(true)
+        expect(/undefined|NaN/.test(svg)).toBe(false)
+        expect(spriteSvg(type, state, false, tier, theme)).toBe(svg)
+      }
+    // The look alone tells these apart, whatever the marks.
+    expect(new Set(states.slice(0, 6).map(st => spriteSvg(type, st, false, 0, theme))).size).toBeGreaterThan(4)
   }
 })

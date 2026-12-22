@@ -85,21 +85,20 @@ test('each theme has five chapters, their lines alike in number in each language
     }
 })
 
-test('every chapter adds to the mascot, which keeps to its canvas in every mood', () => {
-  for (const theme of THEMES)
-    for (const mood of ['doze', 'cast', 'sweat', 'panic', 'cheer'] as Mood[]) {
-      const looks = CHAPTER_FROM.map((_, i) => mascotFrames(mood, 'warn', theme, i))
-      expect(new Set(looks.map(a => JSON.stringify(a.frames))).size).toBe(5)
-      expect(looks[0]).toEqual(mascotFrames(mood, 'warn', theme))
-      for (const a of looks)
-        for (const f of a.frames) {
-          expect(f.length).toBe(MASCOT_H)
-          for (const row of f) {
-            expect(row.length).toBe(MASCOT_W)
-            for (const ch of row) expect(ch === '.' || ch in a.palette).toBe(true)
-          }
+for (const theme of THEMES) test(`every chapter adds to the mascot, which keeps to its canvas in every mood: ${theme}`, () => {
+  for (const mood of ['doze', 'cast', 'sweat', 'panic', 'cheer'] as Mood[]) {
+    const looks = CHAPTER_FROM.map((_, i) => mascotFrames(mood, 'warn', theme, i))
+    expect(new Set(looks.map(a => JSON.stringify(a.frames))).size).toBe(5)
+    expect(looks[0]).toEqual(mascotFrames(mood, 'warn', theme))
+    for (const a of looks)
+      for (const f of new Set(a.frames)) {
+        expect(f.length).toBe(MASCOT_H)
+        for (const row of f) {
+          expect(row.length).toBe(MASCOT_W)
+          expect([...row].every(ch => ch === '.' || ch in a.palette)).toBe(true)
         }
-    }
+      }
+  }
 })
 
 const turn = { answer: '', durationMs: 1000, isAborted: false, turnId: 't', reason: 'answer' } as const

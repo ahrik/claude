@@ -419,8 +419,8 @@ Totals over every session the plugin has seen, kept between sessions.
 
 ## The guild
 
-The guild is the pane's bottom card: Claude and every helper working in the session, each as a hero with a pixel
-sprite, a name, a rank, a health bar, a count of actions and a line of what it is doing.
+The guild is the pane's bottom card: Claude and every helper working in the session, each as a little pixel figure
+with depth, lit from the top left on a stand of its own, with a name, a rank, a health bar, a count of actions and a line of what it is doing.
 
 <p align="center">
   <img src="docs/images/guild.png" width="400" alt="The guild: Claude at work, a legend and a knight on quests, a resting teammate, a veteran back with its result, a fallen recruit">
@@ -428,7 +428,7 @@ sprite, a name, a rank, a health bar, a count of actions and a line of what it i
 
 Reading one hero, top row then bottom row:
 
-- **Sprite**: the hero's kind, dressed for its rank and moving to show its state.
+- **Sprite**: the hero's kind, dressed for its rank; its pose and its eyes show its state.
 - **Name**: Claude, or the helper's name or task description. A helper's name is bold while it works and dim once it
   rests or is done; Claude's is always bold.
 - **· rank**: recruit, squire, knight, veteran, master or legend (envoys show *envoy* instead).
@@ -469,16 +469,17 @@ its ⚡ count goes up by one. Claude's count is its own calls in the main conver
 own calls. The counts belong to the session; a helper's count is kept in the plugin's memory, so it starts over if
 the plugin is reloaded.
 
-Each hero earns a rank by its actions. Every rank keeps what the ranks below it gave and adds one piece to the sprite:
+Each hero earns a rank by its actions. Every rank keeps what the ranks below it gave and adds one piece to the sprite,
+and the stand under the hero is made of something finer:
 
-| Rank | From | What it adds to the sprite | Terminal mark |
-|---|---|---|---|
-| **recruit** | 0 actions | Just the hero. | |
-| **squire** | 10 | A leather belt with a gold buckle. | |
-| **knight** | 30 | Steel pauldrons on the shoulders. | |
-| **veteran** | 75 | A crimson cape behind the hero (the dragon's cape is gold, so it does not melt into its red scales). | |
-| **master** | 150 | A soft blue aura behind the hero, slowly breathing. | ✦ |
-| **legend** | 300 | Gold: the pauldrons turn gold, the aura burns gold, and a pulsing gold line traces the hero's outline. | 👑 |
+| Rank | From | What it adds to the sprite | Stand | Terminal mark |
+|---|---|---|---|---|
+| **recruit** | 0 actions | Just the hero. | stone | |
+| **squire** | 10 | A leather belt with a gold buckle. | wood | |
+| **knight** | 30 | Steel pauldrons on the shoulders. | steel | |
+| **veteran** | 75 | A crimson cape behind the hero (the dragon's cape is gold, so it does not melt into its red scales). | crimson | |
+| **master** | 150 | A soft blue aura behind the hero, slowly breathing. | blue | ✦ |
+| **legend** | 300 | Gold: the pauldrons turn gold, the aura burns gold, and a pulsing gold line traces the hero's outline. | gold | 👑 |
 
 <p align="center">
   <img src="docs/images/ranks.png" width="660" alt="Six hero kinds by six ranks: each rank adds a belt, pauldrons, a cape, an aura, then gold">
@@ -491,18 +492,21 @@ Envoys have no rank: their work happens in their own session, where this one can
 
 ### Hero states
 
-Every hero is in one of seven states. The state sets the sprite's motion, the dot's color, and (in the terminal) the
+Every hero is in one of seven states. The state sets the sprite's pose and look, the dot's color, and (in the terminal) the
 icon and the little race track under the name.
 
 | State | When | Sprite | Dot | Terminal |
 |---|---|---|---|---|
-| **at the start** (pending) | A helper has been started and has not begun yet. | pulses | amber | ⌛ |
-| **at work** (running) | Claude while it answers your prompt; a helper while it works on its task; an envoy while its session works. | bounces, with golden sparks | orange | spinner, a streak running along the track |
-| **waiting** | A helper waiting on something before it can go on. | pulses | amber | ⏳ |
-| **resting** (idle) | Claude between your prompts; a teammate with nothing to do. | breathes slowly; Claude shows a blue `Z` | blue | 💤 |
-| **finished** (completed) | A helper that has done its task; an envoy that is back. | holds a gold star | green | 🏆, a full green track |
-| **fell** (failed) | A helper whose task failed. | greyed and faded, a red ✕ | red | 💥, a track broken by ╳ |
-| **stopped** (killed) | A helper that was stopped. | greyed and faded, a red ✕ | red | ☠, a track broken by ╳ |
+| **at the start** (pending) | A helper has been started and has not begun yet. | looks up and sways | amber | ⌛ |
+| **at work** (running) | Claude while it answers your prompt; a helper while it works on its task; an envoy while its session works. | leaps, glances about and blinks, with golden sparks | orange | spinner, a streak running along the track |
+| **waiting** | A helper waiting on something before it can go on. | looks up and sways | amber | ⏳ |
+| **resting** (idle) | Claude between your prompts; a teammate with nothing to do. | eyes shut, breathes slowly; Claude shows a blue `Z` | blue | 💤 |
+| **finished** (completed) | A helper that has done its task; an envoy that is back. | throws up a free hand and smiles with its eyes, under a gold star | green | 🏆, a full green track |
+| **fell** (failed) | A helper whose task failed. | gray and tilted, its eyes crossed, a red ✕ | red | 💥, a track broken by ╳ |
+| **stopped** (killed) | A helper that was stopped. | gray and tilted, its eyes crossed, a red ✕ | red | ☠, a track broken by ╳ |
+
+A hero with lamps or a visor for eyes, as the robot, does not blink: they flicker at work, burn low at rest and go out
+when it falls.
 
 The sprites move by themselves (SVG animation). The card itself redraws every 400 ms while anyone works, and goes
 still a moment after everyone stops.
@@ -760,8 +764,8 @@ Toasts, the bar line and notifications work there too.
 ### Sound, mascot, notifications
 
 - **The mascot** is a small pixel wizard that floats above the prompt, at its right, in the desktop app and the
-  terminal. It dozes while nothing happens, casts while Claude works, sweats at warn, panics with a red ! at critical,
-  and cheers at good news. It needs room above the prompt (7 rows by 16 columns) and holds still if you ask your
+  terminal. It dozes while nothing happens, casts while Claude works, blinking and glancing aside, sweats at warn,
+  panics with a red ! at critical, and cheers at good news. It needs room above the prompt (7 rows by 16 columns) and holds still if you ask your
   system for reduced motion or the window is in the background. In the terminal it shows while the pane is hidden:
   the docked pane covers the place it stands in. `/spend mascot off` sends it away, `/spend mascot on`
   calls it back. It is on by default.

@@ -1,8 +1,8 @@
 /** The language the pane speaks: English by default, or Russian, or Uzbek (Latin script). */
 export type Lang = 'en' | 'ru' | 'uz'
 
-/** The guild's theme: its own fantasy, Star Wars, or cyberpunk. */
-export type ThemeId = 'fantasy' | 'starwars' | 'cyberpunk'
+/** The guild's theme: its own fantasy, Star Wars, cyberpunk, or steampunk. */
+export type ThemeId = 'fantasy' | 'starwars' | 'cyberpunk' | 'steampunk'
 
 /** The experience earned in each theme, across sessions: it opens the theme's chapters. */
 export type ThemeXp = Record<ThemeId, number>

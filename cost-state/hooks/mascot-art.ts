@@ -52,6 +52,19 @@ const RUNNER = [
   '.K...K..',
 ]
 
+/** The steampunk theme's: an inventor in a top hat and goggles, a lamp on the cane. */
+const INVENTOR = [
+  '..HHH...',
+  '..yyy...',
+  '.hhhhh.O',
+  '.yEyEy.O',
+  '.SSSSS.B',
+  'CCCyCCCB',
+  'CCCyCCCB',
+  '.CCyCC.B',
+  '.K...K.B',
+]
+
 const BASE: Record<string, string> = {
   A: '#ffd84a',
   H: '#d97757',
@@ -86,7 +99,7 @@ const PIECES: readonly Cell[][] = [
 
 /**
  * Each theme's mascot: its body, the colors it wears that the wizard does not, and the cell that
- * glints as it casts (the hat's star, or the blade's tip), and its attire's colors.
+ * glints as it casts (the hat's star, the blade's tip or the lamp), and its attire's colors.
  */
 type Look = { body: readonly string[]; colors: Record<string, string>; glint: Cell; attire: Attire }
 
@@ -94,9 +107,10 @@ const LOOKS: Record<ThemeId, Look> = {
   fantasy: { body: WIZARD, colors: {}, glint: [3, 0, 'x'], attire: { t: '#ffd84a', l: '#5a3420', m: '#7a5bd0', s: '#ffd84a' } },
   starwars: { body: JEDI, colors: { H: '#7a5230', B: '#9aa4b1' }, glint: [7, 0, 'x'], attire: { t: '#f5e6c0', l: '#51351d', m: '#5a7a9a', s: '#ffd84a' } },
   cyberpunk: { body: RUNNER, colors: { H: '#ff4fd8', V: '#5ee0ff', y: '#e8ff3b', K: '#3a3448', B: '#8792a6' }, glint: [7, 0, 'x'], attire: { t: '#5ee0ff', l: '#3a3448', m: '#8a3fd0', s: '#e8ff3b' } },
+  steampunk: { body: INVENTOR, colors: { H: '#8a5a3a', h: '#6b4228', y: '#e0b04a', K: '#4a3020' }, glint: [7, 2, 'x'], attire: { t: '#7fe0d8', l: '#4a2c1a', m: '#2f8f8a', s: '#ffd84a' } },
 }
 
-/** The orb atop the staff, or the blade in the hand, in the mana's color by level. */
+/** The orb atop the staff, the blade in the hand or the lamp on the cane, in the mana's color by level. */
 const ORB: Record<Level, [string, string]> = {
   calm: ['#4f8cff', '#9cc0ff'],
   notice: ['#e0a03a', '#ffd27a'],
@@ -148,7 +162,7 @@ const ORB_BRIGHT: [number, number, string] = [7, 3, 'o']
 
 export type MascotAnim = { frames: string[][]; ms: number; palette: Record<string, string> }
 
-/** The frames of a mood and how long each shows; the orb, or the blade, takes the
+/** The frames of a mood and how long each shows; the orb, blade or lamp takes the
  * context's level, and each `chapter` past the first (0) adds to the attire. */
 export function mascotFrames(mood: Mood, level: Level = 'calm', theme: ThemeId = 'fantasy', chapter = 0): MascotAnim {
   const { body, colors, glint, attire } = LOOKS[theme]

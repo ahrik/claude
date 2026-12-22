@@ -12,7 +12,7 @@ you have spent over all sessions. At the bottom of the pane lives the **guild**:
 better armor as their ranks grow.
 
 The pane speaks English by default, and Russian or Uzbek at the press of a button. The guild can change its theme too:
-fantasy, [Star Wars or cyberpunk](#themes-fantasy-star-wars-or-cyberpunk), each growing in [chapters](#chapters-a-theme-that-grows).
+fantasy, [Star Wars, cyberpunk or steampunk](#themes-fantasy-star-wars-cyberpunk-or-steampunk), each growing in [chapters](#chapters-a-theme-that-grows).
 
 **Contents**
 
@@ -30,7 +30,7 @@ fantasy, [Star Wars or cyberpunk](#themes-fantasy-star-wars-or-cyberpunk), each 
   - [Mana: when the context runs low](#mana-when-the-context-runs-low)
   - [Envoys: sessions of their own](#envoys-sessions-of-their-own)
   - [In the terminal](#in-the-terminal)
-  - [Themes: fantasy, Star Wars or cyberpunk](#themes-fantasy-star-wars-or-cyberpunk)
+  - [Themes: fantasy, Star Wars, cyberpunk or steampunk](#themes-fantasy-star-wars-cyberpunk-or-steampunk)
   - [Chapters: a theme that grows](#chapters-a-theme-that-grows)
 - [Alarms](#alarms)
   - [What raises an alarm](#what-raises-an-alarm) · [How it shows](#how-it-shows) · [Sound, mascot, notifications](#sound-mascot-notifications) · [A rehearsal: `/spend demo`](#a-rehearsal-spend-demo)
@@ -126,7 +126,7 @@ its status, `💰 $6.84 · context 48%`.
 
 **`/spend`** does what the button does: it shows the pane if it is hidden and hides it if it is shown.
 `/spend lang en|ru|uz` switches the language (see [Languages](#languages)).
-`/spend theme fantasy|starwars|cyberpunk` changes the guild's theme (see [Themes](#themes-fantasy-star-wars-or-cyberpunk)).
+`/spend theme fantasy|starwars|cyberpunk|steampunk` changes the guild's theme (see [Themes](#themes-fantasy-star-wars-cyberpunk-or-steampunk)).
 `/spend tips reset` brings back the tips you hid (see [Tips](#tips)).
 `/spend order reset` puts the cards back in their first order (see [Reordering the cards](#the-pane-section-by-section)).
 `/spend sound on|off`, `/spend mascot on|off`, `/spend notify on|off` and `/spend demo` set up the
@@ -631,12 +631,13 @@ mark, its ⚡ count and timer and a state icon on the right, and under it a litt
 while the hero works, a full green line at the finish, a line broken by ╳ for a fall, dots while it waits. Bars are
 drawn with block characters.
 
-### Themes: fantasy, Star Wars or cyberpunk
+### Themes: fantasy, Star Wars, cyberpunk or steampunk
 
 The guild is a fantasy one until you pick another theme. In **Star Wars** it becomes a **squadron**, with sprites,
 ranks, titles and lines of its own, in all three languages; the mascot by the prompt becomes a little Jedi whose
 lightsaber turns from blue to red as the context fills. In **Cyberpunk** it becomes a **syndicate** under the neon, and
-the mascot a runner in a visor with a blade of light that does the same.
+the mascot a runner in a visor with a blade of light that does the same. In **Steampunk** it becomes a **manufactory** of
+brass and steam, and the mascot an inventor in a top hat whose lamp changes color the same way.
 
 <p align="center">
   <img src="docs/images/star-wars.png" width="640" alt="The ten Star Wars sprites, each in the six ranks">
@@ -646,29 +647,33 @@ the mascot a runner in a visor with a blade of light that does the same.
   <img src="docs/images/cyberpunk.png" width="640" alt="The ten cyberpunk sprites, each in the six ranks">
 </p>
 
+<p align="center">
+  <img src="docs/images/steampunk.png" width="640" alt="The ten steampunk sprites, each in the six ranks">
+</p>
+
 To switch:
 
-- press **Fantasy**, **Star Wars** or **Cyberpunk** beside **🎭 Theme** at the bottom of the pane, or
-- type `/spend theme starwars`, `/spend theme cyberpunk` or `/spend theme fantasy`.
+- press **Fantasy**, **Star Wars**, **Cyberpunk** or **Steampunk** beside **🎭 Theme** at the bottom of the pane, or
+- type `/spend theme starwars`, `/spend theme cyberpunk`, `/spend theme steampunk` or `/spend theme fantasy`.
 
 The choice is kept: later sessions open in the theme you picked last.
 
-| Hero | Fantasy | Star Wars | In the terminal | Cyberpunk | In the terminal |
-|---|---|---|---|---|---|
-| Claude | wizard | Jedi master in an orange robe | 🧘 | netrunner in an orange jacket | 😎 |
-| `Explore` | scout | astromech droid | 📡 | drone | 🛸 |
-| `Plan` | navigator | pilot | 🚀 | fixer with a map of light | 💼 |
-| `general-purpose` | robot | protocol droid | 🤖 | android | 🤖 |
-| `claude` | knight | trooper | 🪖 | street samurai | 🥷 |
-| Teammates | alien | small green elder | 👽 | stray AI | 👻 |
-| Envoys | bard | princess with the plans | 👸 | courier with a chip | 🛵 |
-| Any other type | rogue, bard, monk or dragon | bounty hunter, princess, furry co-pilot or dark lord | 🎯 👸 🐻 🌑 | hacker, courier, street surgeon or corporate mech | 💻 🛵 💉 🦾 |
+| Hero | Fantasy | Star Wars | In the terminal | Cyberpunk | In the terminal | Steampunk | In the terminal |
+|---|---|---|---|---|---|---|---|
+| Claude | wizard | Jedi master in an orange robe | 🧘 | netrunner in an orange jacket | 😎 | inventor in an orange coat | 🎩 |
+| `Explore` | scout | astromech droid | 📡 | drone | 🛸 | clockwork owl | 🦉 |
+| `Plan` | navigator | pilot | 🚀 | fixer with a map of light | 💼 | airship captain with a chart | 🧭 |
+| `general-purpose` | robot | protocol droid | 🤖 | android | 🤖 | boiler automaton | 🤖 |
+| `claude` | knight | trooper | 🪖 | street samurai | 🥷 | guard in a diving helmet | 🤿 |
+| Teammates | alien | small green elder | 👽 | stray AI | 👻 | spirit of ether in a flask | 🔮 |
+| Envoys | bard | princess with the plans | 👸 | courier with a chip | 🛵 | air courier with a letter | 📯 |
+| Any other type | rogue, bard, monk or dragon | bounty hunter, princess, furry co-pilot or dark lord | 🎯 👸 🐻 🌑 | hacker, courier, street surgeon or corporate mech | 💻 🛵 💉 🦾 | gentleman thief, air courier, alchemist or locomotive golem | 🔑 📯 🧪 🚂 |
 
-| | Star Wars | Cyberpunk |
-|---|---|---|
-| Ranks | youngling · padawan · knight · guardian · master · chosen one | rookie · runner · operative · chromed · ace · legend |
-| Titles | captain · commander · general · senator · my Emperor | choom · client · fixer · director · boss of the city |
-| Mana | the Force | the neurolink's charge |
+| | Star Wars | Cyberpunk | Steampunk |
+|---|---|---|---|
+| Ranks | youngling · padawan · knight · guardian · master · chosen one | rookie · runner · operative · chromed · ace · legend | apprentice · stoker · mechanic · engineer · inventor · luminary |
+| Titles | captain · commander · general · senator · my Emperor | choom · client · fixer · director · boss of the city | traveler · patron · magnate · minister · sovereign of steam |
+| Mana | the Force | the neurolink's charge | steam |
 
 Ranks and titles come at the same counts and sums in every theme. The theme changes only the guild, the mascot, the
 context alarms' words and the [sounds](#sound-mascot-notifications); the cards look the same in all of them.
@@ -679,19 +684,19 @@ Each theme has five chapters and moves through them with the work done while you
 Claude's or a helper's, earns **1** point of experience, and a finished turn of Claude's **5**. Money earns none. Every
 theme counts its own points and starts from the first chapter.
 
-| Chapter | From | Fantasy | Star Wars | Cyberpunk |
-|---|---|---|---|---|
-| 1 | 0 | 🛡 Roadside tavern | 🌌 A distant outpost | 🌃 Neon basement |
-| 2 | 100 | 🏰 A castle of our own | 🪐 The hidden base | 📡 A channel of our own |
-| 3 | 500 | 🤴 The royal court | 🚀 The fleet | 🏙 Skyscraper rooftop |
-| 4 | 1500 | 🔮 The tower of mages | 🏛 The council of masters | 🧠 The corporate core |
-| 5 | 5000 | 🐲 The age of legends | 🌟 Balance of the Force | 👑 The city is ours |
+| Chapter | From | Fantasy | Star Wars | Cyberpunk | Steampunk |
+|---|---|---|---|---|---|
+| 1 | 0 | 🛡 Roadside tavern | 🌌 A distant outpost | 🌃 Neon basement | 🔧 A workshop in the attic |
+| 2 | 100 | 🏰 A castle of our own | 🪐 The hidden base | 📡 A channel of our own | 🏭 A factory of our own |
+| 3 | 500 | 🤴 The royal court | 🚀 The fleet | 🏙 Skyscraper rooftop | 🎈 The airship |
+| 4 | 1500 | 🔮 The tower of mages | 🏛 The council of masters | 🧠 The corporate core | 🔭 The Academy of Sciences |
+| 5 | 5000 | 🐲 The age of legends | 🌟 Balance of the Force | 👑 The city is ours | 🕰 The clockwork city |
 
 A new chapter brings:
 
 - **a new home**: its name stands beside the guild's, with a sign of its own in the terminal;
 - **new lines** for Claude, waiting and thinking, on top of the ones it had;
-- **a new piece of attire** for the mascot: a trimmed hem, a belt, a cape, and last a shining staff or hilt.
+- **a new piece of attire** for the mascot: a trimmed hem, a belt, a cape, and last a shining staff, hilt or cane.
 
 It opens with confetti, a cheering mascot, a toast with its name and, if sounds are on, a sound of the theme's own. The line under
 **🎭 Theme** at the bottom of the pane shows the chapter and the points to the next one, as in *Chapter 2 · A castle of
@@ -761,9 +766,9 @@ Toasts, the bar line and notifications work there too.
   the docked pane covers the place it stands in. `/spend mascot off` sends it away, `/spend mascot on`
   calls it back. It is on by default.
 - **Sounds** are short cues, up to a second and a half: one at warn, an alarm at critical, and others for a level-up,
-  a title, a new chapter, coins, frost, a fall and the mana coming back. Each [theme](#themes-fantasy-star-wars-or-cyberpunk) has its own set, all
+  a title, a new chapter, coins, frost, a fall and the mana coming back. Each [theme](#themes-fantasy-star-wars-cyberpunk-or-steampunk) has its own set, all
   synthesized for this plugin: 8-bit chimes, a harp and a horn in Fantasy; droid chirps, a klaxon and a humming blade
-  in Star Wars; glitches, saw synths and a deep bass in Cyberpunk. At most one sound plays every 30 seconds, unless a
+  in Star Wars; glitches, saw synths and a deep bass in Cyberpunk; clockwork, bells and a steam whistle in Steampunk. At most one sound plays every 30 seconds, unless a
   more urgent one follows (the alarm at critical right after the bell at warn). They are **off** by default:
   `/spend sound on` or the **🔊 Sound** switch turns them on. The theme then says a short hello, and again whenever
   you pick a theme.

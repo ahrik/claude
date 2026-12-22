@@ -1,6 +1,7 @@
 import type { HeroStatus, ThemeId } from '../types'
 import { CYBERPUNK_ART, CYBERPUNK_EMOJI } from './cyberpunk-art'
 import { STAR_WARS_ART, STAR_WARS_EMOJI } from './star-wars-art'
+import { STEAMPUNK_ART, STEAMPUNK_EMOJI } from './steampunk-art'
 
 /**
  * Pixel heroes for the crew: 16×16 sprites built from one body and a head of each kind's own,
@@ -173,6 +174,7 @@ const LOOKS: Record<ThemeId, { art: Record<string, Art>; emoji: Record<string, s
   fantasy: { art: ART, emoji: EMOJI },
   starwars: { art: STAR_WARS_ART, emoji: STAR_WARS_EMOJI },
   cyberpunk: { art: CYBERPUNK_ART, emoji: CYBERPUNK_EMOJI },
+  steampunk: { art: STEAMPUNK_ART, emoji: STEAMPUNK_EMOJI },
 }
 
 const artOf = (kind: string, theme: ThemeId) => LOOKS[theme].art[kind] ?? LOOKS[theme].art.robot!
